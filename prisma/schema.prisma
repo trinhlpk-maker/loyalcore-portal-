@@ -1,0 +1,132 @@
+// LoyalCore Platform — SaaS Control Plane data model
+// Nguồn: prototype "LoyalCore Platform v3" (M.tenant · Module 1 Control Tower)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum TenantStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+  TERMINATED
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
+enum UserRole {
+  PLATFORM_ADMIN // LoyalCore Platform Admin (UrBox)
+  TENANT_ADMIN   // Quản trị tenant
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  DISABLED
+}
+
+model Plan {
+  code        String   @id // ESSENTIAL | PROFESSIONAL | ENTERPRISE | CUSTOM
+  name        String
+  tagline     String
+  taglineVi   String
+  priceUsd    Int? // null = theo thoả thuận
+  defaultSeat Int
+  sortOrder   Int      @default(0)
+  tenants     Tenant[]
+}
+
+model FeatureDef {
+  feature      String        @id // CAMPAIGN_BUILDER, OFFER_HUB, ...
+  module       String // CAMPAIGN, OFFER, BUDGET, ...
+  limitLabel   String?
+  defaultLimit BigInt?
+  sortOrder    Int           @default(0)
+  entitlements Entitlement[]
+}
+
+model Tenant {
+  id                 String             @id @default(cuid())
+  code               String             @unique // ranh giới bảo mật
+  name               String
+  brand              String?
+  planCode           String
+  plan               Plan               @relation(fields: [planCode], references: [code])
+  status             TenantStatus       @default(TRIAL)
+  subscriptionStatus SubscriptionStatus @default(TRIALING)
+  region             String
+  currency           String             @default("VND")
+  mfaRequired        Boolean            @default(true)
+  seatsCap           Int
+  seatsUsed          Int                @default(0)
+  clientsCap         Int                @default(1)
+  clientsUsed        Int                @default(0)
+  mrrUsd             Int                @default(0)
+  accent             String?
+  termStart          DateTime?
+  termEnd            DateTime?
+  trialEndsAt        DateTime?
+  statusReason       String?
+  activatedAt        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  entitlements Entitlement[]
+  users        User[]
+  auditLogs    AuditLog[]
+
+  @@index([status])
+}
+
+model Entitlement {
+  tenantId String
+  feature  String
+  enabled  Boolean @default(false)
+  limit    BigInt?
+  used     BigInt  @default(0)
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  featureDef FeatureDef @relation(fields: [feature], references: [feature])
+
+  @@id([tenantId, feature])
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  passwordHash String?
+  role         UserRole
+  status       UserStatus @default(INVITED)
+  tenantId     String?
+  tenant       Tenant?    @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+
+  @@index([tenantId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorEmail String
+  action     String // tenant.create, tenant.suspend, ...
+  entityType String
+  entityId   String
+  tenantId   String?
+  tenant     Tenant?  @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  data       Json?
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}

@@ -1,26 +1,58 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* LoyalCore v3 — glass violet theme (nguồn: ub-v3-shell-glass.js) */
+@theme {
+  --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+
+  --color-primary: #7c3aed;
+  --color-primary-600: #6d28d9;
+  --color-primary-50: #f5f0fe;
+  --color-primary-100: #efe8fa;
+  --color-primary-200: #e4d8f7;
+  --color-accent: #b23fdc;
+
+  --color-ink: #1c1726;
+  --color-muted: #6b6478;
+  --color-line: #ebe6f3;
+  --color-canvas: #f8f5fd;
+
+  --color-success: #16a34a;
+  --color-info: #2563eb;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
+
+  --radius-card: 20px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  height: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--color-ink);
+  background:
+    radial-gradient(1200px 600px at 0% 0%, #ede4fb 0%, transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, #f3e8fd 0%, transparent 55%),
+    var(--color-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+
+.glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 2px rgba(28, 23, 38, 0.04), 0 8px 24px rgba(124, 58, 237, 0.06);
+}
+
+.hero {
+  background:
+    radial-gradient(600px 200px at 80% 20%, rgba(178, 63, 220, 0.45), transparent 70%),
+    linear-gradient(120deg, #2a1650 0%, #4c1d95 55%, #6d28d9 100%);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
