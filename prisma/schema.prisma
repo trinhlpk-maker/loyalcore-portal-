@@ -79,6 +79,169 @@ enum DelegationScope {
 enum UserRole {
   PLATFORM_ADMIN // LoyalCore Platform Admin (UrBox)
   TENANT_ADMIN   // Quản trị tenant
+  CLIENT_ADMIN   // Quản trị tổ chức (client)
+}
+
+// ── Client (tổ chức thuộc tenant) ─────────────────────────────────────────
+
+enum ClientStatus {
+  DRAFT            // nháp / onboarding dở (kể cả Default Client tự tạo)
+  PENDING_APPROVAL // đã gửi, chờ duyệt (maker-checker)
+  ACTIVE
+  SUSPENDED
+  INACTIVE         // ngừng hoạt động — trạng thái cuối
+}
+
+enum Industry {
+  BANKING
+  AIRLINE
+  RETAIL
+  FNB
+  INSURANCE
+  FINTECH
+  OTHER
+}
+
+enum OperatingModel {
+  CLIENT_SELF
+  TENANT_MANAGED
+  HYBRID
+}
+
+enum CampaignApproval {
+  INHERIT
+  REQUIRED
+  NONE
+}
+
+enum BillingMode {
+  PREPAID
+  POSTPAID
+}
+
+enum ClientBillingCycle {
+  PER_FUNDING
+  MONTHLY
+  QUARTERLY
+}
+
+enum SpendPolicy {
+  PLATFORM_TENANT
+  CLIENT_CUSTOM
+}
+
+enum OverspendPolicy {
+  HARD_BLOCK
+  SOFT_WARN
+  APPROVAL
+}
+
+enum ContractType {
+  MASTER_SERVICE_AGREEMENT
+  ORDER_FORM
+  REWARD
+  CO_FUNDING
+}
+
+enum ContactType {
+  PRIMARY
+  FINANCE
+  TECHNICAL
+  SETTLEMENT
+}
+
+model Client {
+  id          String       @id @default(cuid())
+  code        String       @unique
+  name        String
+  tenantId    String
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  status      ClientStatus @default(DRAFT)
+  statusReason String?
+
+  // Hồ sơ
+  industry      Industry?
+  markets       String[] // VN, SG, TH, ID, MY
+  locales       String[] // vi-VN, en-US
+  defaultLocale String   @default("vi-VN")
+  currency      String   @default("VND")
+  timezone      String   @default("Asia/Ho_Chi_Minh")
+  businessRoles String[] // CARD_ISSUER, CAMPAIGN_OWNER, ...
+  productTiers  Json? // ngân hàng: [{ name, bins }]
+
+  // Mô hình vận hành & năng lực
+  operatingModel   OperatingModel   @default(CLIENT_SELF)
+  permissions      Json?
+  campaignApproval CampaignApproval @default(REQUIRED)
+  capabilities     String[] // feature code tenant đã có, cấp cho client
+
+  // Hồ sơ tài chính
+  billingMode        BillingMode         @default(PREPAID)
+  billingCycle       ClientBillingCycle  @default(PER_FUNDING)
+  creditLimit        BigInt?
+  financeEffectiveAt DateTime?
+
+  // Thiết lập ví (cấu hình — ví thật thuộc module Wallet)
+  walletName        String?
+  spendPolicy       SpendPolicy     @default(PLATFORM_TENANT)
+  requireAllocation Boolean         @default(true)
+  reservation       Boolean         @default(true)
+  overspend         OverspendPolicy @default(HARD_BLOCK)
+
+  createdByEmail   String?
+  submittedByEmail String?
+  submittedAt      DateTime?
+  approvedByEmail  String?
+  approvedAt       DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  legalEntities LegalEntity[]
+  contracts     Contract[]
+  contacts      ClientContact[]
+  users         User[]
+  auditLogs     AuditLog[]
+
+  @@index([tenantId, status])
+}
+
+model LegalEntity {
+  id             String     @id @default(cuid())
+  clientId       String
+  client         Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name           String
+  taxId          String
+  regAddress     String
+  billingAddress String?
+  country        String     @default("VN")
+  createdAt      DateTime   @default(now())
+  contracts      Contract[]
+}
+
+model Contract {
+  id            String       @id @default(cuid())
+  clientId      String
+  client        Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  legalEntityId String?
+  legalEntity   LegalEntity? @relation(fields: [legalEntityId], references: [id], onDelete: SetNull)
+  number        String
+  type          ContractType
+  effectiveFrom DateTime
+  expiresAt     DateTime?
+  documentName  String?
+  createdAt     DateTime     @default(now())
+
+  @@unique([clientId, number])
+}
+
+model ClientContact {
+  id       String      @id @default(cuid())
+  clientId String
+  client   Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  type     ContactType
+  name     String
+  email    String
+  phone    String?
 }
 
 enum UserStatus {
@@ -165,6 +328,7 @@ model Tenant {
   entitlements Entitlement[]
   users        User[]
   auditLogs    AuditLog[]
+  clients      Client[]
 
   @@index([status])
 }
@@ -191,6 +355,8 @@ model User {
   status       UserStatus @default(INVITED)
   tenantId     String?
   tenant       Tenant?    @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  clientId     String?
+  client       Client?    @relation(fields: [clientId], references: [id], onDelete: SetNull)
   invitedAt    DateTime?
   lastLoginAt  DateTime?
   createdAt    DateTime   @default(now())
@@ -208,8 +374,11 @@ model AuditLog {
   entityId   String
   tenantId   String?
   tenant     Tenant?  @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  clientId   String?
+  client     Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
   data       Json?
   createdAt  DateTime @default(now())
 
   @@index([tenantId, createdAt])
+  @@index([clientId, createdAt])
 }

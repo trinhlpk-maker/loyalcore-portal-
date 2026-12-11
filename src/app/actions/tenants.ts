@@ -133,10 +133,27 @@ export async function createTenant(input: CreateTenantInput): Promise<ActionResu
       });
       await log("tenant_admin.invite", { admins: allAdmins.map((a) => a.email), sendInvitation: f.sendInvitation });
       if (delegate) await log("delegation.grant", { operatorId: delegate.id, scope: f.delegateScope ?? "ADMINISTER", days: f.delegateDays ?? DELEGATE_DAYS_DEFAULT });
-      if (autoClient) await log("default_client.pending", { name: f.defaultClientName || f.ownerOrganization });
+      if (autoClient) {
+        // Default Client tạo ở trạng thái Nháp — hoàn thiện qua "Tiếp tục onboard" ở Client Management
+        const dc = await tx.client.create({
+          data: {
+            code: "CLIENT_" + f.code.replace(/^TENANT_/, ""),
+            name: f.defaultClientName || f.ownerOrganization,
+            tenantId: t.id,
+            status: "DRAFT",
+            currency: f.currency,
+            timezone: f.timezone,
+            defaultLocale: f.defaultLocale,
+            locales: [f.defaultLocale === "vi-VN" ? "vi-VN" : "en-US"],
+            createdByEmail: actorEmail,
+          },
+        });
+        await tx.tenant.update({ where: { id: t.id }, data: { clientsUsed: 1 } });
+        await log("default_client.create", { code: dc.code, name: dc.name });
+      }
       return t;
     });
-    // TODO(phase 2): gửi email mời thật (sendInvitation) và tạo bản ghi Client mặc định khi có module Client Management.
+    // TODO(phase 2): gửi email mời thật (sendInvitation).
     revalidatePath("/tenants");
     revalidatePath("/control-tower");
     return { ok: true, data: { code: tenant.code } };

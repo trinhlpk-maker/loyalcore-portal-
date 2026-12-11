@@ -16,7 +16,7 @@ export const NAV: NavGroup[] = [
     items: [
       { key: "overview", vi: "Control Tower", en: "Control Tower", href: "/control-tower", ready: true },
       { key: "tenants", vi: "Tenant", en: "Tenants", href: "/tenants", ready: true },
-      { key: "clients", vi: "Quản lý client", en: "Client Management", href: "/clients" },
+      { key: "clients", vi: "Quản lý client", en: "Client Management", href: "/clients", ready: true },
       { key: "plans", vi: "Gói & Danh mục", en: "Plans & Catalog", href: "/plans", ready: true },
       { key: "billing", vi: "SaaS Billing", en: "SaaS Billing", href: "/billing" },
     ],

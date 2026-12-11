@@ -1,4 +1,4 @@
-import type { SubscriptionStatus, TenantStatus } from "@prisma/client";
+import type { ClientStatus, SubscriptionStatus, TenantStatus } from "@prisma/client";
 import type { Tone } from "@/components/ui";
 import type { Lang } from "./i18n";
 
@@ -19,3 +19,11 @@ export const SUB_STATUS: Record<SubscriptionStatus, Tone> = {
 export function tenantStatusLabel(s: TenantStatus, lang: Lang) {
   return TENANT_STATUS[s][lang];
 }
+
+export const CLIENT_STATUS_TONE: Record<ClientStatus, Tone> = {
+  DRAFT: "neutral",
+  PENDING_APPROVAL: "warning",
+  ACTIVE: "success",
+  SUSPENDED: "danger",
+  INACTIVE: "neutral",
+};

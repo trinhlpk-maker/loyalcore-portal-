@@ -15,9 +15,10 @@ export default async function ControlTowerPage() {
   const T = makeT(lang);
 
   const soon = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
-  const [tenants, recent] = await Promise.all([
+  const [tenants, recent, pendingClients] = await Promise.all([
     db.tenant.findMany({ include: { plan: true } }),
     db.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 8, include: { tenant: { select: { name: true, code: true } } } }),
+    db.client.findMany({ where: { status: "PENDING_APPROVAL" }, orderBy: { submittedAt: "asc" }, include: { tenant: { select: { name: true } } } }),
   ]);
 
   const active = tenants.filter((t) => t.status === "ACTIVE");
@@ -32,7 +33,7 @@ export default async function ControlTowerPage() {
     [T("Tenant hoạt động", "Active tenants"), `${active.length}`, `${tenants.length} ${T("tổng", "total")}`],
     ["MRR", fmtUsd(mrr), T("từ tenant hoạt động", "from active tenants")],
     [T("Ghế đã dùng", "Seats in use"), `${seatsUsed}/${seatsCap}`, `${Math.round((seatsUsed / Math.max(1, seatsCap)) * 100)}%`],
-    [T("Cần xử lý", "Needs attention"), `${attention.length}`, T("tạm ngưng · quá hạn · sắp hết dùng thử", "suspended · past due · trial ending")],
+    [T("Cần xử lý", "Needs attention"), `${attention.length + pendingClients.length}`, T("tạm ngưng · quá hạn · sắp hết dùng thử · client chờ duyệt", "suspended · past due · trial ending · clients pending")],
   ];
 
   return (
@@ -62,7 +63,15 @@ export default async function ControlTowerPage() {
                 </span>
               </li>
             ))}
-            {attention.length === 0 && <li className="py-6 text-center text-muted">{T("Không có mục nào.", "All clear.")}</li>}
+            {pendingClients.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-3 py-3">
+                <Link href={`/clients/${c.code}`} className="font-medium hover:text-primary">
+                  {c.name} <span className="text-[12.5px] font-normal text-muted">· {c.tenant.name}</span>
+                </Link>
+                <Badge tone="warning">{T("Client chờ duyệt", "Client pending approval")}</Badge>
+              </li>
+            ))}
+            {attention.length + pendingClients.length === 0 && <li className="py-6 text-center text-muted">{T("Không có mục nào.", "All clear.")}</li>}
           </ul>
         </Card>
         <Card title={T("Hoạt động gần đây", "Recent activity")}>

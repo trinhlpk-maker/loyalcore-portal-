@@ -2,7 +2,7 @@
 
 Portal quản trị **SaaS Control Plane** của nền tảng UrBox LoyalCore, xây từ prototype *LoyalCore Platform v3*.
 
-## Phạm vi hiện tại (Phase 0 + một phần Phase 1)
+## Phạm vi hiện tại (Phase 0 + Phase 1: Tenant & Client)
 
 | Khu vực | Trạng thái |
 |---|---|
@@ -19,7 +19,16 @@ Portal quản trị **SaaS Control Plane** của nền tảng UrBox LoyalCore, x
 | **Gói & Danh mục**: giá gói, ma trận năng lực mặc định | ✅ |
 | Song ngữ VI / EN, font Be Vietnam Pro, logo LoyalCore, màu brand UrBox `#842EDA` | ✅ |
 | Nhật ký kiểm toán cho mọi thao tác ghi | ✅ |
-| Client Management, Billing, Reward Hub, Co-funding, Integration Hub, Analytics… | ⏳ Phase 2: đang hiển thị trang "Sắp có" |
+| **Client Management — danh bạ**: tìm kiếm, lọc theo tenant/trạng thái, mức sẵn sàng, banner số client chờ duyệt | ✅ |
+| **Onboard client**: 8 bước (Hồ sơ → Pháp lý & HĐ → Tài chính → Vận hành → Năng lực → Ví → Quản trị → Xem lại) | ✅ |
+| ↳ Ngân hàng: hạng thẻ + BIN (6–8 số / dải), chỉ lưu BIN — không lưu số thẻ | ✅ |
+| ↳ Chỉ cấp năng lực tenant đang có; kiểm hạn mức số client theo gói; Trả trước / Trả sau (hạn mức tín dụng) | ✅ |
+| ↳ Mời Client Admin mới hoặc gán Tenant Admin sẵn có; liên hệ chính | ✅ |
+| **Duyệt client (maker-checker)**: người gửi không tự duyệt; Duyệt / Trả về (lý do) / Tạm ngưng / Kích hoạt lại / Ngừng hoạt động | ✅ |
+| ↳ Client bị trả về hoặc Default Client tự tạo → "Hoàn thiện onboarding" (điền sẵn dữ liệu cũ) | ✅ |
+| **Chi tiết client**: Tổng quan + checklist sẵn sàng, Pháp nhân, Hợp đồng, Tài chính & chính sách ví, Năng lực & quyền, Người dùng & liên hệ, Nhật ký | ✅ |
+| Tab Client trên chi tiết tenant; client chờ duyệt hiện ở Control Tower | ✅ |
+| Billing, Reward Hub, Co-funding, Wallet, Integration Hub, Analytics… | ⏳ Phase 2: đang hiển thị trang "Sắp có" |
 
 ## Stack
 
@@ -67,7 +76,10 @@ npm run dev                 # http://localhost:3000
 ## Khác biệt có chủ đích so với prototype
 
 - **Font:** prototype dùng Manrope; portal dùng **Be Vietnam Pro** theo quy định thiết kế của UrBox.
-- **Default Client:** mới lưu tên trên tenant (audit `default_client.pending`). Bản ghi Client thật được tạo khi làm module Client Management.
+- **Default Client:** khi tenant chọn "Tự tạo Default Client", hệ thống tạo client ở trạng thái **Nháp**; operator hoàn thiện hồ sơ rồi gửi duyệt.
+- **Client — mô hình vận hành:** MVP chỉ mở *Client Self-Service*; *Tenant Managed* / *Hybrid* hiển thị "Sắp có".
+- **Client — ví & tài liệu:** mới lưu chính sách ví (ví thật thuộc module Wallet); hợp đồng chỉ lưu tên/mã tài liệu, chưa upload file.
+- **Client — năng lực:** không cấp Co-funding ở bước onboard (thuộc module Co-funding).
 - **Gửi lời mời:** lựa chọn được lưu (`invitedAt`), email thật chưa gửi.
 - **Luồng duyệt thay đổi tenant** ("Yêu cầu thay đổi đang chờ duyệt", "Lịch sử chỉnh sửa") chưa làm.
 
@@ -75,5 +87,6 @@ npm run dev                 # http://localhost:3000
 
 1. Gửi email mời và luồng đặt mật khẩu cho Tenant Admin.
 2. MFA (TOTP) cho Platform Admin; rate-limit đăng nhập.
-3. Client Management (Onboard client theo tenant) theo prototype `client-management-v3`.
-4. Test tự động (Playwright) cho luồng tạo tenant, chạy trong CI.
+3. Sửa client sau khi đã duyệt (thêm pháp nhân / hợp đồng / liên hệ Finance, Technical…) qua luồng thay đổi có duyệt.
+4. Test tự động (Playwright) cho luồng tạo tenant & onboard client, chạy trong CI.
+5. Module Wallet (ví thật theo chính sách đã cấu hình khi onboard).

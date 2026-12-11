@@ -7,16 +7,17 @@ import { getLang, makeT } from "@/lib/i18n";
 import { requirePlatformAdmin } from "@/lib/session";
 import { DATA_REGION_LABEL, FEATURES, MODULE_LABELS, ORG_TYPE_LABEL, TIMEZONES, enumLabel } from "@/lib/catalog";
 import { cn, fmtDate, fmtDateTime, fmtNum, fmtUsd, initials } from "@/lib/format";
-import { SUB_STATUS, TENANT_STATUS } from "@/lib/status";
+import { CLIENT_STATUS_TONE, SUB_STATUS, TENANT_STATUS } from "@/lib/status";
+import { clientLabel } from "@/lib/client-catalog";
 import { toggleEntitlement } from "@/app/actions/tenants";
-import { Badge, Card } from "@/components/ui";
+import { Badge, Card, btn } from "@/components/ui";
 import { StatusAction } from "../status-action";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
   return { title: (await params).code };
 }
 
-const TABS = ["overview", "entitlements", "users", "audit"] as const;
+const TABS = ["overview", "clients", "entitlements", "users", "audit"] as const;
 
 export default async function TenantDetailPage({
   params,
@@ -39,6 +40,7 @@ export default async function TenantDetailPage({
       delegateOperator: { select: { name: true, email: true } },
       entitlements: true,
       users: { orderBy: { createdAt: "asc" } },
+      clients: { orderBy: { createdAt: "asc" }, include: { _count: { select: { users: true, contracts: true } } } },
       auditLogs: { orderBy: { createdAt: "desc" }, take: 50 },
     },
   });
@@ -49,6 +51,7 @@ export default async function TenantDetailPage({
   const enabled = t.entitlements.filter((e) => e.enabled).length;
   const tabLabel: Record<string, string> = {
     overview: T("Tổng quan", "Overview"),
+    clients: `${T("Client", "Clients")} (${t.clients.length})`,
     entitlements: T("Quyền & hạn mức", "Entitlements & limits"),
     users: T("Người dùng", "Users"),
     audit: T("Nhật ký kiểm toán", "Audit log"),
@@ -212,6 +215,36 @@ export default async function TenantDetailPage({
         </Card>
       )}
 
+      {tab === "clients" && (
+        <Card
+          title={T("Client của tenant", "Tenant clients")}
+          action={
+            t.status === "ACTIVE" || t.status === "TRIAL" ? (
+              <Link href={`/clients/new?tenant=${t.code}`} className={btn.primary}>{T("Onboard client", "Onboard client")}</Link>
+            ) : undefined
+          }
+        >
+          <ul className="divide-y divide-line">
+            {t.clients.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-3 py-3">
+                <div>
+                  <Link href={`/clients/${c.code}`} className="font-medium hover:text-primary">{c.name}</Link>
+                  <div className="font-mono text-[12px] text-muted">{c.code}</div>
+                </div>
+                <div className="flex items-center gap-3 text-[12.5px] text-muted">
+                  <span>{c._count.contracts} {T("hợp đồng", "contract(s)")}</span>
+                  <span>{c._count.users} {T("người dùng", "user(s)")}</span>
+                  <Badge tone={CLIENT_STATUS_TONE[c.status]}>{clientLabel(c.status, lang)}</Badge>
+                  {c.status === "DRAFT" && <Link href={`/clients/new?draft=${c.code}`} className="text-primary hover:underline">{T("Hoàn thiện", "Complete")}</Link>}
+                </div>
+              </li>
+            ))}
+            {t.clients.length === 0 && <li className="py-6 text-center text-muted">{T("Chưa có client.", "No clients yet.")}</li>}
+          </ul>
+          <p className="mt-3 text-[12px] text-muted">{T(`Hạn mức: ${t.clientsUsed}/${t.clientsCap} client (không tính client Ngừng hoạt động).`, `Limit: ${t.clientsUsed}/${t.clientsCap} clients (inactive clients excluded).`)}</p>
+        </Card>
+      )}
+
       {tab === "users" && (
         <Card title={T("Người dùng tenant", "Tenant users")}>
           <ul className="divide-y divide-line">
@@ -222,7 +255,7 @@ export default async function TenantDetailPage({
                   <div className="text-[12.5px] text-muted">{u.email}</div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge tone="primary" dot={false}>{u.role === "TENANT_ADMIN" ? T("Quản trị tenant", "Tenant Admin") : u.role}</Badge>
+                  <Badge tone="primary" dot={false}>{u.role === "TENANT_ADMIN" ? T("Quản trị tenant", "Tenant Admin") : u.role === "CLIENT_ADMIN" ? "Client Admin" : u.role}</Badge>
                   <Badge tone={u.status === "ACTIVE" ? "success" : u.status === "INVITED" ? "info" : "neutral"}>
                     {u.status === "ACTIVE" ? T("Hoạt động", "Active") : u.status === "INVITED" ? T("Đã mời", "Invited") : T("Vô hiệu", "Disabled")}
                   </Badge>

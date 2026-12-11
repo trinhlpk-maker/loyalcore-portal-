@@ -91,6 +91,46 @@ async function seedDemo() {
     });
   }
   console.log(`✓ ${DEMO.length} demo tenants`);
+  await seedDemoClients();
+}
+
+// Client mẫu: mỗi tenant có đúng số client đang dùng (clients[0]) — hoàn chỉnh hồ sơ, trạng thái Hoạt động.
+async function seedDemoClients() {
+  let n = 0;
+  for (const d of DEMO) {
+    const t = await db.tenant.findUnique({ where: { code: d.code }, select: { id: true, currency: true, timezone: true } });
+    if (!t) continue;
+    const slug = d.code.toLowerCase().replace(/^tenant_/, "");
+    for (let i = 0; i < d.clients[0]; i++) {
+      const code = `CLIENT_${d.code.replace(/^TENANT_/, "")}${i ? "_" + (i + 1) : ""}`;
+      if (await db.client.findUnique({ where: { code }, select: { id: true } })) continue;
+      const bank = d.orgType === "FINANCIAL_INSTITUTION";
+      const c = await db.client.create({
+        data: {
+          code, name: i ? `${d.name} ${i + 1}` : d.name, tenantId: t.id, status: "ACTIVE",
+          industry: bank ? "BANKING" : d.name.includes("Airlines") ? "AIRLINE" : "FINTECH",
+          markets: ["VN"], locales: ["vi-VN"], currency: t.currency, timezone: t.timezone,
+          businessRoles: ["CAMPAIGN_OWNER", "OFFER_CONSUMER"],
+          productTiers: bank ? [{ name: "Platinum", bins: "400000" }] : undefined,
+          permissions: { own: true, browse: true, camp: true, analytics: true },
+          capabilities: ["REDEMPTION"], walletName: `${d.name} wallet`,
+          createdByEmail: "seed", submittedByEmail: "seed", submittedAt: new Date(d.createdAt),
+          approvedByEmail: "seed", approvedAt: new Date(d.createdAt), createdAt: new Date(d.createdAt),
+          legalEntities: { create: { name: `${d.name} (demo legal entity)`, taxId: "0000000000", regAddress: "Demo address, Ho Chi Minh City" } },
+          contacts: { create: { type: "PRIMARY", name: `${d.name} Contact`, email: `ops@${slug}.example.com` } },
+        },
+        include: { legalEntities: true },
+      });
+      await db.contract.create({
+        data: { clientId: c.id, legalEntityId: c.legalEntities[0].id, number: `DEMO-${slug.toUpperCase()}-${i + 1}`, type: "MASTER_SERVICE_AGREEMENT", effectiveFrom: new Date(d.createdAt) },
+      });
+      if (i === 0) await db.user.updateMany({ where: { tenantId: t.id, role: "TENANT_ADMIN", clientId: null }, data: { clientId: c.id } });
+      n++;
+    }
+    const used = await db.client.count({ where: { tenantId: t.id, status: { not: "INACTIVE" } } });
+    await db.tenant.update({ where: { id: t.id }, data: { clientsUsed: used } });
+  }
+  console.log(`✓ ${n} demo clients`);
 }
 
 main()
