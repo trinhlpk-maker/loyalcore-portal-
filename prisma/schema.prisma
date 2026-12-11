@@ -201,6 +201,7 @@ model Client {
   contacts      ClientContact[]
   users         User[]
   auditLogs     AuditLog[]
+  changeRequests ClientChangeRequest[]
 
   @@index([tenantId, status])
 }
@@ -381,4 +382,41 @@ model AuditLog {
 
   @@index([tenantId, createdAt])
   @@index([clientId, createdAt])
+}
+
+// ── Yêu cầu thay đổi client (sửa sau khi đã duyệt, maker-checker) ─────────
+enum ChangeRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum ClientChangeSection {
+  PROFILE
+  LEGAL
+  CONTRACTS
+  CONTACTS
+  FINANCE
+  CAPABILITIES
+  ADMINS
+}
+
+model ClientChangeRequest {
+  id               String              @id @default(cuid())
+  clientId         String
+  client           Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  section          ClientChangeSection
+  status           ChangeRequestStatus @default(PENDING)
+  before           Json // ảnh chụp nhóm dữ liệu lúc tạo yêu cầu — dùng để chặn ghi đè
+  after            Json // trạng thái đề xuất của cả nhóm
+  reason           String
+  requestedByEmail String
+  requestedAt      DateTime            @default(now())
+  reviewedByEmail  String?
+  reviewedAt       DateTime?
+  reviewNote       String?
+
+  @@index([clientId, status])
+  @@index([status, requestedAt])
 }

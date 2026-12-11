@@ -28,6 +28,10 @@ Portal quản trị **SaaS Control Plane** của nền tảng UrBox LoyalCore, x
 | ↳ Client bị trả về hoặc Default Client tự tạo → "Hoàn thiện onboarding" (điền sẵn dữ liệu cũ) | ✅ |
 | **Chi tiết client**: Tổng quan + checklist sẵn sàng, Pháp nhân, Hợp đồng, Tài chính & chính sách ví, Năng lực & quyền, Người dùng & liên hệ, Nhật ký | ✅ |
 | Tab Client trên chi tiết tenant; client chờ duyệt hiện ở Control Tower | ✅ |
+| **Sửa client có duyệt** (client Hoạt động / Tạm ngưng): 7 nhóm — Hồ sơ, Pháp nhân, Hợp đồng, Liên hệ, Tài chính & ví, Năng lực & quyền, Client Admin | ✅ |
+| ↳ Mỗi nhóm 1 yêu cầu chờ duyệt; xem trước diff; bắt buộc lý do; người tạo không tự duyệt, chỉ được huỷ | ✅ |
+| ↳ Chặn ghi đè: khi duyệt, nếu dữ liệu đã đổi so với lúc tạo yêu cầu → báo "dữ liệu đã thay đổi"; kiểm lại quy tắc theo dữ liệu hiện tại | ✅ |
+| ↳ Pháp nhân / hợp đồng không xoá (chấm dứt bằng ngày hết hạn); gỡ Client Admin = vô hiệu hoá, email không đổi | ✅ |
 | Billing, Reward Hub, Co-funding, Wallet, Integration Hub, Analytics… | ⏳ Phase 2: đang hiển thị trang "Sắp có" |
 
 ## Stack
@@ -87,6 +91,6 @@ npm run dev                 # http://localhost:3000
 
 1. Gửi email mời và luồng đặt mật khẩu cho Tenant Admin.
 2. MFA (TOTP) cho Platform Admin; rate-limit đăng nhập.
-3. Sửa client sau khi đã duyệt (thêm pháp nhân / hợp đồng / liên hệ Finance, Technical…) qua luồng thay đổi có duyệt.
+3. Vai trò duyệt chuyên trách (Finance duyệt nhóm Tài chính, Legal duyệt Pháp nhân/Hợp đồng) — hiện mọi Platform Admin khác người tạo đều duyệt được.
 4. Test tự động (Playwright) cho luồng tạo tenant & onboard client, chạy trong CI.
 5. Module Wallet (ví thật theo chính sách đã cấu hình khi onboard).

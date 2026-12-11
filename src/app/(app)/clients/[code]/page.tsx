@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CheckCircle2, ChevronRight, Circle, Lock } from "lucide-react";
+import { CheckCircle2, ChevronRight, Circle, Clock, Lock, Pencil } from "lucide-react";
 import { db } from "@/lib/db";
 import { getLang, makeT } from "@/lib/i18n";
 import { requirePlatformAdmin } from "@/lib/session";
@@ -11,12 +11,15 @@ import { cn, fmtDate, fmtDateTime, fmtNum, initials } from "@/lib/format";
 import { CLIENT_STATUS_TONE } from "@/lib/status";
 import { Badge, Card } from "@/components/ui";
 import { ClientLifecycle } from "./lifecycle";
+import { DiffTable } from "./diff-table";
+import { ReviewActions } from "./review-actions";
+import { SECTION_LABEL, diffSection, type Section } from "@/lib/client-change";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
   return { title: (await params).code };
 }
 
-const TABS = ["overview", "legal", "contracts", "finance", "capabilities", "users", "audit"] as const;
+const TABS = ["overview", "legal", "contracts", "finance", "capabilities", "users", "changes", "audit"] as const;
 
 export default async function ClientDetailPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ tab?: string }> }) {
   const me = await requirePlatformAdmin();
@@ -36,9 +39,25 @@ export default async function ClientDetailPage({ params, searchParams }: { param
       contacts: true,
       users: { orderBy: { createdAt: "asc" } },
       auditLogs: { orderBy: { createdAt: "desc" }, take: 50 },
+      changeRequests: { orderBy: { requestedAt: "desc" }, take: 30 },
     },
   });
   if (!c) notFound();
+
+  const pendingBySection = new Map(c.changeRequests.filter((r) => r.status === "PENDING").map((r) => [r.section, r]));
+  const editable = c.status === "ACTIVE" || c.status === "SUSPENDED";
+  // Nút "Đề xuất thay đổi" trên từng nhóm — hoặc báo đang có yêu cầu chờ duyệt
+  const EditLink = ({ section }: { section: Section }) =>
+    !editable ? null : pendingBySection.has(section) ? (
+      <Link href={`/clients/${c.code}?tab=changes`} className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[12.5px] font-medium text-amber-800">
+        <Clock size={13} aria-hidden /> {T("Đang chờ duyệt", "Pending review")}
+      </Link>
+    ) : (
+      <Link href={`/clients/${c.code}/change?section=${section}`} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1 text-[12.5px] font-medium hover:border-primary hover:text-primary">
+        <Pencil size={13} aria-hidden /> {T("Đề xuất thay đổi", "Propose change")}
+      </Link>
+    );
+  const leNames = Object.fromEntries(c.legalEntities.map((e) => [e.id, e.name]));
 
   const admins = c.users.filter((u) => u.role === "CLIENT_ADMIN" || u.role === "TENANT_ADMIN");
   const ready = readiness({
@@ -60,6 +79,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
     finance: T("Tài chính", "Finance profile"),
     capabilities: T("Năng lực", "Capabilities"),
     users: T("Người dùng & vai trò", "Users & roles"),
+    changes: `${T("Yêu cầu thay đổi", "Change requests")}${pendingBySection.size ? ` (${pendingBySection.size})` : ""}`,
     audit: T("Nhật ký kiểm toán", "Audit log"),
   };
 
@@ -105,6 +125,12 @@ export default async function ClientDetailPage({ params, searchParams }: { param
           {!canApprove && T("Bạn không thể tự duyệt yêu cầu của mình.", "You cannot approve your own request.")}
         </div>
       )}
+      {pendingBySection.size > 0 && tab !== "changes" && (
+        <Link href={`/clients/${c.code}?tab=changes`} className="block rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-[13.5px] text-amber-900 hover:bg-amber-100" role="status">
+          {T(`${pendingBySection.size} yêu cầu thay đổi đang chờ duyệt: `, `${pendingBySection.size} change request(s) pending review: `)}
+          {[...pendingBySection.keys()].map((k) => SECTION_LABEL[k as Section][lang]).join(", ")} →
+        </Link>
+      )}
       {c.tenant.status === "SUSPENDED" && (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-3 text-[13.5px] text-red-800" role="status">
           {T("Tenant đang tạm ngưng — client không vận hành được dù ở trạng thái nào.", "The tenant is suspended — the client cannot operate regardless of its status.")}
@@ -122,7 +148,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
 
       {tab === "overview" && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <Card title={T("Hồ sơ tổ chức", "Client profile")}>
+          <Card title={T("Hồ sơ tổ chức", "Client profile")} action={<EditLink section="PROFILE" />}>
             <dl className="grid gap-x-6 gap-y-4 md:grid-cols-2">
               <Row k={T("Mã client", "Client code")} v={c.code} mono />
               <Row k="Tenant" v={<Link className="text-primary" href={`/tenants/${c.tenant.code}`}>{c.tenant.name}</Link>} />
@@ -157,7 +183,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
       )}
 
       {tab === "legal" && (
-        <Card title={T("Pháp nhân", "Legal entities")}>
+        <Card title={T("Pháp nhân", "Legal entities")} action={<EditLink section="LEGAL" />}>
           <ul className="divide-y divide-line">
             {c.legalEntities.map((le) => (
               <li key={le.id} className="grid gap-3 py-4 md:grid-cols-4">
@@ -173,7 +199,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
       )}
 
       {tab === "contracts" && (
-        <Card title={T("Hợp đồng", "Contracts")}>
+        <Card title={T("Hợp đồng", "Contracts")} action={<EditLink section="CONTRACTS" />}>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13.5px]">
               <thead className="text-[12px] text-muted">
@@ -206,7 +232,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
 
       {tab === "finance" && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <Card title={T("Hồ sơ tài chính", "Finance profile")}>
+          <Card title={T("Hồ sơ tài chính", "Finance profile")} action={<EditLink section="FINANCE" />}>
             <dl className="grid gap-x-6 gap-y-4 md:grid-cols-2">
               <Row k={T("Phương thức", "Billing mode")} v={L(c.billingMode)} />
               <Row k={T("Chu kỳ đối soát", "Billing cycle")} v={L(c.billingCycle)} />
@@ -228,7 +254,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
 
       {tab === "capabilities" && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <Card title={T("Năng lực được cấp", "Granted capabilities")}>
+          <Card title={T("Năng lực được cấp", "Granted capabilities")} action={<EditLink section="CAPABILITIES" />}>
             <ul className="space-y-3">
               {CAPABILITY_GROUPS.map((g) => (
                 <li key={g.en}>
@@ -260,7 +286,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
 
       {tab === "users" && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <Card title={T("Người dùng", "Users")}>
+          <Card title={T("Người dùng", "Users")} action={<EditLink section="ADMINS" />}>
             <ul className="divide-y divide-line">
               {c.users.map((u) => (
                 <li key={u.id} className="flex items-center justify-between py-3">
@@ -279,7 +305,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
               {c.users.length === 0 && <li className="py-6 text-center text-muted">—</li>}
             </ul>
           </Card>
-          <Card title={T("Liên hệ", "Contacts")}>
+          <Card title={T("Liên hệ", "Contacts")} action={<EditLink section="CONTACTS" />}>
             <ul className="divide-y divide-line">
               {c.contacts.map((x) => (
                 <li key={x.id} className="py-3">
@@ -293,6 +319,43 @@ export default async function ClientDetailPage({ params, searchParams }: { param
               {c.contacts.length === 0 && <li className="py-6 text-center text-muted">—</li>}
             </ul>
           </Card>
+        </div>
+      )}
+
+      {tab === "changes" && (
+        <div className="space-y-4">
+          {!editable && (
+            <p className="text-[13px] text-muted">{T("Yêu cầu thay đổi chỉ tạo được khi client Hoạt động hoặc Tạm ngưng.", "Change requests can be created only for Active or Suspended clients.")}</p>
+          )}
+          {c.changeRequests.map((r) => {
+            const sec = r.section as Section;
+            const tone = r.status === "PENDING" ? "warning" : r.status === "APPROVED" ? "success" : r.status === "REJECTED" ? "danger" : "neutral";
+            const st = { PENDING: T("Chờ duyệt", "Pending"), APPROVED: T("Đã áp dụng", "Applied"), REJECTED: T("Từ chối", "Rejected"), CANCELLED: T("Đã huỷ", "Cancelled") }[r.status];
+            return (
+              <Card key={r.id}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-[16px] font-semibold">{SECTION_LABEL[sec][lang]}</h3>
+                      <Badge tone={tone}>{st}</Badge>
+                      {SECTION_LABEL[sec].risk === "high" && <Badge tone="danger" dot={false}>{T("Nhạy cảm", "Sensitive")}</Badge>}
+                    </div>
+                    <p className="mt-1 text-[12.5px] text-muted">
+                      {r.requestedByEmail} · {fmtDateTime(r.requestedAt, lang)}
+                      {r.reviewedByEmail && <> · {r.status === "APPROVED" ? T("duyệt bởi", "approved by") : T("xử lý bởi", "reviewed by")} {r.reviewedByEmail}{r.reviewedAt ? ` · ${fmtDateTime(r.reviewedAt, lang)}` : ""}</>}
+                    </p>
+                  </div>
+                  {r.status === "PENDING" && <ReviewActions id={r.id} mine={r.requestedByEmail === me.email} lang={lang} />}
+                </div>
+                <p className="mt-3 text-[13.5px]"><span className="text-muted">{T("Lý do:", "Reason:")}</span> {r.reason}</p>
+                {r.reviewNote && <p className="mt-1 text-[13.5px]"><span className="text-muted">{T("Ghi chú duyệt:", "Review note:")}</span> {r.reviewNote}</p>}
+                <div className="mt-4"><DiffTable rows={diffSection(sec, r.before, r.after, lang, leNames)} lang={lang} /></div>
+              </Card>
+            );
+          })}
+          {c.changeRequests.length === 0 && (
+            <Card><p className="py-4 text-center text-muted">{T("Chưa có yêu cầu thay đổi. Dùng nút \"Đề xuất thay đổi\" trên từng nhóm dữ liệu.", "No change requests yet. Use \"Propose change\" on any data group.")}</p></Card>
+          )}
         </div>
       )}
 

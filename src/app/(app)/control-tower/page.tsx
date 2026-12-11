@@ -5,6 +5,7 @@ import { getLang, makeT } from "@/lib/i18n";
 import { requirePlatformAdmin } from "@/lib/session";
 import { fmtDate, fmtDateTime, fmtUsd } from "@/lib/format";
 import { TENANT_STATUS } from "@/lib/status";
+import { SECTION_LABEL, type Section } from "@/lib/client-change";
 import { Badge, Card, PageHero } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Control Tower" };
@@ -15,10 +16,11 @@ export default async function ControlTowerPage() {
   const T = makeT(lang);
 
   const soon = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
-  const [tenants, recent, pendingClients] = await Promise.all([
+  const [tenants, recent, pendingClients, pendingChanges] = await Promise.all([
     db.tenant.findMany({ include: { plan: true } }),
     db.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 8, include: { tenant: { select: { name: true, code: true } } } }),
     db.client.findMany({ where: { status: "PENDING_APPROVAL" }, orderBy: { submittedAt: "asc" }, include: { tenant: { select: { name: true } } } }),
+    db.clientChangeRequest.findMany({ where: { status: "PENDING" }, orderBy: { requestedAt: "asc" }, include: { client: { select: { code: true, name: true } } } }),
   ]);
 
   const active = tenants.filter((t) => t.status === "ACTIVE");
@@ -33,7 +35,7 @@ export default async function ControlTowerPage() {
     [T("Tenant hoạt động", "Active tenants"), `${active.length}`, `${tenants.length} ${T("tổng", "total")}`],
     ["MRR", fmtUsd(mrr), T("từ tenant hoạt động", "from active tenants")],
     [T("Ghế đã dùng", "Seats in use"), `${seatsUsed}/${seatsCap}`, `${Math.round((seatsUsed / Math.max(1, seatsCap)) * 100)}%`],
-    [T("Cần xử lý", "Needs attention"), `${attention.length + pendingClients.length}`, T("tạm ngưng · quá hạn · sắp hết dùng thử · client chờ duyệt", "suspended · past due · trial ending · clients pending")],
+    [T("Cần xử lý", "Needs attention"), `${attention.length + pendingClients.length + pendingChanges.length}`, T("tenant cần xử lý · client & thay đổi chờ duyệt", "tenant issues · client approvals & changes")],
   ];
 
   return (
@@ -71,7 +73,15 @@ export default async function ControlTowerPage() {
                 <Badge tone="warning">{T("Client chờ duyệt", "Client pending approval")}</Badge>
               </li>
             ))}
-            {attention.length + pendingClients.length === 0 && <li className="py-6 text-center text-muted">{T("Không có mục nào.", "All clear.")}</li>}
+            {pendingChanges.map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-3 py-3">
+                <Link href={`/clients/${r.client.code}?tab=changes`} className="font-medium hover:text-primary">
+                  {r.client.name} <span className="text-[12.5px] font-normal text-muted">· {SECTION_LABEL[r.section as Section][lang]}</span>
+                </Link>
+                <Badge tone="warning">{T("Thay đổi chờ duyệt", "Change pending")}</Badge>
+              </li>
+            ))}
+            {attention.length + pendingClients.length + pendingChanges.length === 0 && <li className="py-6 text-center text-muted">{T("Không có mục nào.", "All clear.")}</li>}
           </ul>
         </Card>
         <Card title={T("Hoạt động gần đây", "Recent activity")}>
