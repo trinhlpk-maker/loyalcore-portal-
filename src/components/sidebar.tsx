@@ -38,7 +38,7 @@ export function Sidebar({ lang }: { lang: Lang }) {
                     className={cn(
                       "flex items-center gap-2.5 rounded-full px-3 py-2 transition-colors",
                       active
-                        ? "bg-primary text-white shadow-[0_6px_16px_rgba(124,58,237,0.35)]"
+                        ? "bg-primary text-white shadow-[0_6px_16px_rgba(132,46,218,0.35)]"
                         : "text-ink hover:bg-primary-50",
                     )}
                   >

@@ -3,10 +3,11 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Check, CheckCircle2, Info, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Info, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import {
-  CURRENCIES, FEATURES, MODULE_LABELS, PLANS, REGIONS, TRIAL_DAYS,
-  codeFromName, planDefaultFeatures, type PlanCode,
+  ADMIN_MODES, BILLING_CYCLES, CLIENT_POLICIES, CURRENCIES, DATA_REGIONS, DATA_REGION_LABEL, DELEGATE_DAYS_DEFAULT,
+  DELEGATION_SCOPES, FEATURES, LOCALES, MODULE_LABELS, ORG_TYPES, ORG_TYPE_LABEL, PLANS, REGIONS, RENEWAL_POLICIES,
+  STRUCTURE_MODES, SUBSCRIPTION_TYPES, TIMEZONES, codeFromName, enumLabel, planDefaultFeatures, type PlanCode,
 } from "@/lib/catalog";
 import { createTenant, isTenantCodeTaken } from "@/app/actions/tenants";
 import { Card, Field, btn, input } from "@/components/ui";
@@ -26,7 +27,40 @@ type Form = {
   mfaRequired: boolean;
   adminName: string;
   adminEmail: string;
+  // Danh tính tenant
+  ownerOrganization: string;
+  organizationType: (typeof ORG_TYPES)[number];
+  dataRegion: (typeof DATA_REGIONS)[number];
+  timezone: string;
+  defaultLocale: string;
+  contactEmail: string;
+  contactPhone: string;
+  workspaceDisplayName: string;
+  // Mô hình vận hành
+  structureMode: (typeof STRUCTURE_MODES)[number];
+  administrationMode: (typeof ADMIN_MODES)[number];
+  defaultClientPolicy: (typeof CLIENT_POLICIES)[number];
+  defaultClientName: string;
+  // Đăng ký gói
+  subscriptionType: (typeof SUBSCRIPTION_TYPES)[number] | "";
+  effectiveAt: string;
+  expiresAt: string;
+  renewalPolicy: (typeof RENEWAL_POLICIES)[number];
+  billingCycle: (typeof BILLING_CYCLES)[number];
+  subscriptionReference: string;
+  commercialNotes: string;
+  // Quản trị
+  sendInvitation: boolean;
+  extraAdmins: { name: string; email: string }[];
+  delegateOperatorId: string;
+  delegateScope: (typeof DELEGATION_SCOPES)[number];
+  delegateDays: number;
 };
+
+export type Operator = { id: string; name: string; email: string };
+
+const todayISO = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function applyPlan(f: Form, plan: PlanCode): Form {
   const on = new Set(planDefaultFeatures(plan));
@@ -43,14 +77,52 @@ const INITIAL: Form = applyPlan(
   {
     name: "", code: "", brand: "", region: "Asia / Ho Chi Minh", currency: "VND", plan: "PROFESSIONAL",
     features: {}, limits: {}, seats: 25, mfaRequired: true, adminName: "", adminEmail: "",
+    ownerOrganization: "", organizationType: "SME", dataRegion: "VN_HCM", timezone: "Asia/Ho_Chi_Minh",
+    defaultLocale: "vi-VN", contactEmail: "", contactPhone: "", workspaceDisplayName: "",
+    structureMode: "SINGLE_CLIENT", administrationMode: "PARTNER_MANAGED",
+    defaultClientPolicy: "AUTO_CREATE_DEFAULT_CLIENT", defaultClientName: "",
+    subscriptionType: "", effectiveAt: todayISO(), expiresAt: "", renewalPolicy: "AUTO_RENEW",
+    billingCycle: "MONTHLY", subscriptionReference: "", commercialNotes: "",
+    sendInvitation: true, extraAdmins: [], delegateOperatorId: "", delegateScope: "ADMINISTER",
+    delegateDays: DELEGATE_DAYS_DEFAULT,
   },
   "PROFESSIONAL",
 );
 
 // Trường nào thuộc bước nào — dùng để báo lỗi theo bước
-const BY_STEP: string[][] = [["name", "code"], [], ["ent"], ["seats"], ["adminName", "adminEmail"], []];
+const BY_STEP: string[][] = [
+  ["name", "code", "ownerOrganization", "contactEmail"],
+  ["subscriptionType", "effectiveAt", "expiresAt"],
+  ["ent"],
+  ["seats"],
+  ["adminName", "adminEmail", "extraAdmins", "delegateOperatorId"],
+  [],
+];
 
-export function CreateTenantWizard({ lang }: { lang: Lang }) {
+// Ô chọn và tiêu đề nhóm — khai báo ngoài component để không bị tạo lại (giữ focus khi gõ)
+function Sel({ id, label, value, options, onChange, required, err, hint }: {
+  id: string; label: string; value: string; options: [string, string][]; onChange: (v: string) => void;
+  required?: boolean; err?: string; hint?: string;
+}) {
+  return (
+    <Field label={label} htmlFor={id} required={required} error={err} hint={hint}>
+      <select id={id} className={input} value={value} aria-invalid={!!err} onChange={(e) => onChange(e.target.value)}>
+        {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+      </select>
+    </Field>
+  );
+}
+
+function Section({ title, desc }: { title: string; desc?: string }) {
+  return (
+    <div className="border-t border-line pt-5 first:border-t-0 first:pt-0 md:col-span-2">
+      <h3 className="text-[15px] font-semibold">{title}</h3>
+      {desc && <p className="text-[12.5px] text-muted">{desc}</p>}
+    </div>
+  );
+}
+
+export function CreateTenantWizard({ lang, operators }: { lang: Lang; operators: Operator[] }) {
   const T = (vi: string, en: string) => (lang === "vi" ? vi : en);
   const router = useRouter();
   const [f, setForm] = useState<Form>(INITIAL);
@@ -78,6 +150,14 @@ export function CreateTenantWizard({ lang }: { lang: Lang }) {
     adminName: T("Nhập họ tên quản trị viên.", "Enter the admin full name."),
     adminEmail: T("Email chưa đúng định dạng.", "Enter a valid email."),
     adminEmailTaken: T("Email này đã có tài khoản trên nền tảng.", "This email already has an account on the platform."),
+    ownerOrganization: T("Nhập tên tổ chức sở hữu.", "Enter the owner organization."),
+    contactEmail: T("Email liên hệ chưa hợp lệ.", "Enter a valid business email."),
+    subscriptionType: T("Chọn loại đăng ký.", "Choose a subscription type."),
+    effectiveAt: T("Chọn ngày hiệu lực.", "Choose an effective date."),
+    trialEnd: T("Gói dùng thử cần ngày kết thúc.", "A trial needs an end date."),
+    endBeforeStart: T("Ngày kết thúc phải sau ngày hiệu lực.", "End date must be after the effective date."),
+    extraAdmins: T("Hoàn thiện họ tên và email hợp lệ cho mọi quản trị viên bổ sung (không trùng nhau).", "Complete a name and a valid, unique email for every additional admin."),
+    delegateOperator: T("Chọn operator LoyalCore được uỷ quyền.", "Choose the delegated LoyalCore operator."),
   };
 
   const errors = useMemo(() => {
@@ -89,7 +169,17 @@ export function CreateTenantWizard({ lang }: { lang: Lang }) {
     if (enabledCount < 1) e.ent = MSG.ent;
     if (!(Number(f.seats) > 0)) e.seats = MSG.seats;
     if (f.adminName.trim().length < 2) e.adminName = MSG.adminName;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.adminEmail.trim())) e.adminEmail = MSG.adminEmail;
+    if (!EMAIL_RE.test(f.adminEmail.trim())) e.adminEmail = MSG.adminEmail;
+    if (f.ownerOrganization.trim().length < 2) e.ownerOrganization = MSG.ownerOrganization;
+    if (!EMAIL_RE.test(f.contactEmail.trim())) e.contactEmail = MSG.contactEmail;
+    if (!f.subscriptionType) e.subscriptionType = MSG.subscriptionType;
+    if (!f.effectiveAt) e.effectiveAt = MSG.effectiveAt;
+    if (f.subscriptionType === "TRIAL" && !f.expiresAt) e.expiresAt = MSG.trialEnd;
+    else if (f.expiresAt && f.effectiveAt && f.expiresAt < f.effectiveAt) e.expiresAt = MSG.endBeforeStart;
+    const emails = [f.adminEmail.trim().toLowerCase(), ...f.extraAdmins.map((a) => a.email.trim().toLowerCase())];
+    if (f.extraAdmins.some((a) => a.name.trim().length < 2 || !EMAIL_RE.test(a.email.trim())) || new Set(emails).size !== emails.length)
+      e.extraAdmins = MSG.extraAdmins;
+    if (f.administrationMode === "URBOX_MANAGED" && !f.delegateOperatorId) e.delegateOperatorId = MSG.delegateOperator;
     for (const [k, v] of Object.entries(serverErr)) e[k] = MSG[v] ?? v;
     return e;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -129,6 +219,18 @@ export function CreateTenantWizard({ lang }: { lang: Lang }) {
         features: FEATURES.filter((d) => f.features[d.feature]).map((d) => d.feature),
         limits: f.limits, seats: Number(f.seats), mfaRequired: f.mfaRequired,
         adminName: f.adminName, adminEmail: f.adminEmail,
+        ownerOrganization: f.ownerOrganization, organizationType: f.organizationType, dataRegion: f.dataRegion,
+        timezone: f.timezone, defaultLocale: f.defaultLocale, contactEmail: f.contactEmail,
+        contactPhone: f.contactPhone, workspaceDisplayName: f.workspaceDisplayName,
+        structureMode: f.structureMode, administrationMode: f.administrationMode,
+        defaultClientPolicy: f.defaultClientPolicy, defaultClientName: f.defaultClientName,
+        subscriptionType: f.subscriptionType as (typeof SUBSCRIPTION_TYPES)[number],
+        effectiveAt: f.effectiveAt, expiresAt: f.expiresAt, renewalPolicy: f.renewalPolicy,
+        billingCycle: f.subscriptionType === "PAID" ? f.billingCycle : undefined,
+        subscriptionReference: f.subscriptionReference, commercialNotes: f.commercialNotes,
+        sendInvitation: f.sendInvitation, extraAdmins: f.extraAdmins,
+        delegateOperatorId: f.administrationMode === "URBOX_MANAGED" ? f.delegateOperatorId : "",
+        delegateScope: f.delegateScope, delegateDays: Number(f.delegateDays) || DELEGATE_DAYS_DEFAULT,
       });
       if (res.ok) {
         setDone({ code: res.data!.code });
@@ -145,6 +247,13 @@ export function CreateTenantWizard({ lang }: { lang: Lang }) {
     });
   };
 
+  const optional = T("Không bắt buộc", "Optional");
+  const ev = (k: keyof Form) => (e: { target: { value: string } }) => set({ [k]: e.target.value } as Partial<Form>);
+  const opts = <V extends string>(vs: readonly V[]): [string, string][] => vs.map((v) => [v, enumLabel(v, lang)]);
+  const isTrial = f.subscriptionType === "TRIAL";
+  const showDefaultClient = f.defaultClientPolicy === "AUTO_CREATE_DEFAULT_CLIENT";
+  const op = operators.find((o) => o.id === f.delegateOperatorId);
+
   if (done) {
     return (
       <Card>
@@ -153,8 +262,8 @@ export function CreateTenantWizard({ lang }: { lang: Lang }) {
           <h2 className="text-[22px] font-semibold">{T(`Đã kích hoạt ${f.name.trim()}`, `${f.name.trim()} activated`)}</h2>
           <p className="max-w-lg text-muted">
             {T(
-              `Mã ${done.code} · gói ${plan.name} · trạng thái Dùng thử ${TRIAL_DAYS} ngày. Tài khoản quản trị ${f.adminEmail} đã được tạo ở trạng thái Đã mời.`,
-              `Code ${done.code} · ${plan.name} plan · Trial for ${TRIAL_DAYS} days. Admin account ${f.adminEmail} created as Invited.`,
+              `Mã ${done.code} · gói ${plan.name} · ${isTrial ? `Dùng thử đến ${f.expiresAt}` : `${enumLabel(f.subscriptionType, "vi")} từ ${f.effectiveAt}`}. ${1 + f.extraAdmins.length} tài khoản quản trị đã được tạo ở trạng thái Đã mời.`,
+              `Code ${done.code} · ${plan.name} plan · ${isTrial ? `Trial until ${f.expiresAt}` : `${enumLabel(f.subscriptionType, "en")} from ${f.effectiveAt}`}. ${1 + f.extraAdmins.length} admin account(s) created as Invited.`,
             )}
           </p>
           <div className="mt-2 flex gap-2">
@@ -191,25 +300,69 @@ export function CreateTenantWizard({ lang }: { lang: Lang }) {
 
         {step === 0 && (
           <div className="grid gap-5 md:grid-cols-2">
+            <Section title={T("Tenant", "Tenant")} />
             <Field label={T("Tên tenant", "Tenant name")} required htmlFor="name" error={shown("name")} hint={T("Tên pháp lý hoặc tên hiển thị của tài khoản", "Legal or account display name")}>
               <input id="name" className={input} value={f.name} aria-invalid={!!shown("name")} onChange={(e) => { set({ name: e.target.value }); setTakenCode(null); }} autoFocus />
             </Field>
-            <Field label={T("Mã tenant", "Tenant code")} required htmlFor="code" error={shown("code")} hint={T("Định danh ranh giới bảo mật — tự sinh từ tên, có thể sửa.", "Security boundary identifier — generated from the name, editable.")}>
+            <Field label={T("Mã tenant", "Tenant code")} required htmlFor="code" error={shown("code")} hint={T("Định danh ranh giới bảo mật — tự sinh từ tên, không đổi sau khi cấp.", "Security boundary identifier — generated from the name, immutable after provisioning.")}>
               <input id="code" className={input + " font-mono"} value={code} aria-invalid={!!shown("code")} onChange={(e) => { set({ code: e.target.value.toUpperCase() }); setTakenCode(null); }} />
             </Field>
-            <Field label={T("Khu vực", "Region")} htmlFor="region">
-              <select id="region" className={input} value={f.region} onChange={(e) => set({ region: e.target.value as Form["region"] })}>
-                {REGIONS.map((r) => <option key={r}>{r}</option>)}
-              </select>
-            </Field>
-            <Field label={T("Tiền tệ mặc định", "Default currency")} htmlFor="currency">
-              <select id="currency" className={input} value={f.currency} onChange={(e) => set({ currency: e.target.value as Form["currency"] })}>
-                {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
-              </select>
-            </Field>
+            <Sel id="region" label={T("Khu vực", "Region")} value={f.region} options={REGIONS.map((r) => [r, r])} onChange={(v) => set({ region: v as Form["region"] })} />
+            <Sel id="currency" label={T("Tiền tệ mặc định", "Default currency")} value={f.currency} options={CURRENCIES.map((c) => [c, c])} onChange={(v) => set({ currency: v as Form["currency"] })} />
             <Field label={T("Thương hiệu", "Brand")} htmlFor="brand" hint={T("Không bắt buộc — tên hiển thị white-label", "Optional — white-label display name")}>
-              <input id="brand" className={input} value={f.brand} onChange={(e) => set({ brand: e.target.value })} />
+              <input id="brand" className={input} value={f.brand} onChange={ev("brand")} />
             </Field>
+
+            <Section title={T("Danh tính tenant", "Tenant identity")} desc={T("Tổ chức sở hữu tài khoản SaaS và nơi lưu trữ dữ liệu.", "The organization that owns the SaaS account and where its data lives.")} />
+            <Field label={T("Tổ chức sở hữu", "Owner organization")} required htmlFor="ownerOrganization" error={shown("ownerOrganization")}>
+              <input id="ownerOrganization" className={input} placeholder="ABC Coffee Co., Ltd." value={f.ownerOrganization} aria-invalid={!!shown("ownerOrganization")} onChange={ev("ownerOrganization")} />
+            </Field>
+            <Sel id="organizationType" label={T("Loại tổ chức", "Organization type")} value={f.organizationType} options={ORG_TYPES.map((o) => [o, ORG_TYPE_LABEL[o][lang]])} onChange={(v) => set({ organizationType: v as Form["organizationType"] })} />
+            <Sel id="dataRegion" label={T("Vùng lưu trữ dữ liệu", "Data region")} required value={f.dataRegion} options={DATA_REGIONS.map((r) => [r, DATA_REGION_LABEL[r][lang]])} onChange={(v) => set({ dataRegion: v as Form["dataRegion"] })} />
+            <Sel id="timezone" label={T("Múi giờ mặc định", "Default timezone")} required value={f.timezone} options={TIMEZONES} onChange={(v) => set({ timezone: v })} />
+            {f.dataRegion === "AP_SOUTHEAST_1" && (
+              <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[13px] text-amber-900 md:col-span-2" role="note">
+                <AlertTriangle size={18} className="shrink-0" aria-hidden />
+                <div>
+                  {T(
+                    "Dữ liệu cá nhân lưu ngoài Việt Nam: theo Nghị định 13/2023/NĐ-CP cần hồ sơ đánh giá tác động chuyển dữ liệu ra nước ngoài. Xác nhận với Legal và điều khoản hợp đồng trước khi kích hoạt.",
+                    "Personal data stored outside Vietnam: Decree 13/2023/ND-CP requires a cross-border transfer impact assessment. Confirm with Legal and the contract terms before activation.",
+                  )}
+                </div>
+              </div>
+            )}
+            <Sel id="defaultLocale" label={T("Ngôn ngữ mặc định", "Default language")} required value={f.defaultLocale} options={LOCALES} onChange={(v) => set({ defaultLocale: v })} />
+            <Field label={T("Tên hiển thị workspace", "Workspace display name")} htmlFor="workspaceDisplayName" hint={T("Không bắt buộc — không phải nhận diện thương hiệu", "Optional — not a brand identity")}>
+              <input id="workspaceDisplayName" className={input} value={f.workspaceDisplayName} onChange={ev("workspaceDisplayName")} />
+            </Field>
+            <Field label={T("Email liên hệ doanh nghiệp", "Business contact email")} required htmlFor="contactEmail" error={shown("contactEmail")}>
+              <input id="contactEmail" type="email" className={input} placeholder="contact@company.vn" value={f.contactEmail} aria-invalid={!!shown("contactEmail")} onChange={ev("contactEmail")} />
+            </Field>
+            <Field label={T("SĐT liên hệ doanh nghiệp", "Business contact phone")} htmlFor="contactPhone" hint={optional}>
+              <input id="contactPhone" type="tel" className={input} value={f.contactPhone} onChange={ev("contactPhone")} />
+            </Field>
+
+            <Section title={T("Mô hình vận hành", "Operating model")} desc={T("Cách tenant tổ chức client và ai quản trị hằng ngày.", "How the tenant structures clients and who administers it day to day.")} />
+            <Sel
+              id="structureMode"
+              label={T("Cấu trúc tenant", "Tenant structure")}
+              value={f.structureMode}
+              options={opts(STRUCTURE_MODES)}
+              onChange={(v) => set({ structureMode: v as Form["structureMode"], defaultClientPolicy: v === "SINGLE_CLIENT" ? "AUTO_CREATE_DEFAULT_CLIENT" : "MANUAL_CLIENT_CREATION" })}
+            />
+            <Sel id="administrationMode" label={T("Mô hình quản trị", "Administration model")} value={f.administrationMode} options={opts(ADMIN_MODES)} onChange={(v) => set({ administrationMode: v as Form["administrationMode"] })} />
+            <Sel
+              id="defaultClientPolicy"
+              label={T("Cấp phát tổ chức", "Client provisioning")}
+              value={f.defaultClientPolicy}
+              options={f.structureMode === "SINGLE_CLIENT" ? opts(["AUTO_CREATE_DEFAULT_CLIENT"] as const) : opts(["MANUAL_CLIENT_CREATION", "AUTO_CREATE_DEFAULT_CLIENT"] as const)}
+              onChange={(v) => set({ defaultClientPolicy: v as Form["defaultClientPolicy"] })}
+            />
+            {showDefaultClient && (
+              <Field label={T("Tên Default Client", "Default Client name")} htmlFor="defaultClientName" hint={T("Để trống = dùng tên tổ chức sở hữu", "Leave blank to use the owner organization")}>
+                <input id="defaultClientName" className={input} placeholder={f.ownerOrganization || f.name} value={f.defaultClientName} onChange={ev("defaultClientName")} />
+              </Field>
+            )}
           </div>
         )}
 
@@ -240,6 +393,37 @@ export function CreateTenantWizard({ lang }: { lang: Lang }) {
                   </button>
                 );
               })}
+            </div>
+
+            <div className="grid gap-5 pt-2 md:grid-cols-2">
+              <Section title={T("Đăng ký gói", "Subscription")} desc={T("Thông tin hợp đồng thương mại của gói đã chọn.", "Commercial terms of the selected plan.")} />
+              <Sel
+                id="subscriptionType"
+                label={T("Loại đăng ký", "Subscription type")}
+                required
+                err={shown("subscriptionType")}
+                value={f.subscriptionType}
+                options={[["", T("Chọn", "Select")], ...opts(SUBSCRIPTION_TYPES)]}
+                onChange={(v) => set({ subscriptionType: v as Form["subscriptionType"] })}
+              />
+              <Sel id="renewalPolicy" label={T("Chính sách gia hạn", "Renewal policy")} value={f.renewalPolicy} options={opts(RENEWAL_POLICIES)} onChange={(v) => set({ renewalPolicy: v as Form["renewalPolicy"] })} />
+              <Field label={T("Ngày hiệu lực", "Effective date")} required htmlFor="effectiveAt" error={shown("effectiveAt")}>
+                <input id="effectiveAt" type="date" className={input} value={f.effectiveAt} aria-invalid={!!shown("effectiveAt")} onChange={ev("effectiveAt")} />
+              </Field>
+              <Field label={T("Ngày kết thúc", "End date")} required={isTrial} htmlFor="expiresAt" error={shown("expiresAt")} hint={isTrial ? undefined : T("Không bắt buộc — để trống nếu không thời hạn", "Optional — leave blank for open-ended")}>
+                <input id="expiresAt" type="date" className={input} value={f.expiresAt} min={f.effectiveAt} aria-invalid={!!shown("expiresAt")} onChange={ev("expiresAt")} />
+              </Field>
+              {f.subscriptionType === "PAID" && (
+                <Sel id="billingCycle" label={T("Chu kỳ thanh toán", "Billing cycle")} value={f.billingCycle} options={opts(BILLING_CYCLES)} onChange={(v) => set({ billingCycle: v as Form["billingCycle"] })} />
+              )}
+              <Field label={T("Mã tham chiếu đăng ký", "Subscription reference")} htmlFor="subscriptionReference" hint={optional}>
+                <input id="subscriptionReference" className={input + " font-mono"} placeholder="CTR-2026-001" value={f.subscriptionReference} onChange={ev("subscriptionReference")} />
+              </Field>
+              <div className="md:col-span-2">
+                <Field label={T("Ghi chú thương mại", "Commercial notes")} htmlFor="commercialNotes" hint={optional}>
+                  <textarea id="commercialNotes" rows={3} className={input + " h-auto py-2.5"} value={f.commercialNotes} onChange={ev("commercialNotes")} />
+                </Field>
+              </div>
             </div>
           </div>
         )}
@@ -318,6 +502,71 @@ export function CreateTenantWizard({ lang }: { lang: Lang }) {
                 <div>{T("Không bật được tính năng mà tenant chưa mua.", "Cannot enable features the tenant has not purchased.")}</div>
               </div>
             </div>
+
+            <div className="space-y-3 border-t border-line pt-5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-[15px] font-semibold">{T("Quản trị viên bổ sung", "Additional admins")}</h3>
+                <button
+                  type="button"
+                  className={btn.ghost + " text-primary"}
+                  disabled={f.extraAdmins.length >= 10}
+                  onClick={() => set({ extraAdmins: [...f.extraAdmins, { name: "", email: "" }] })}
+                >
+                  <Plus size={15} aria-hidden /> {T("Thêm quản trị viên", "Add admin")}
+                </button>
+              </div>
+              {shown("extraAdmins") && <p className="text-[13px] text-red-600" role="alert">{shown("extraAdmins")}</p>}
+              {f.extraAdmins.length === 0 && <p className="text-[13px] text-muted">{T("Không bắt buộc — mỗi quản trị viên chiếm một ghế.", "Optional — each admin uses one seat.")}</p>}
+              {f.extraAdmins.map((a, i) => {
+                const upd = (k: "name" | "email", v: string) => set({ extraAdmins: f.extraAdmins.map((x, j) => (j === i ? { ...x, [k]: v } : x)) });
+                return (
+                  <div key={i} className="grid items-end gap-3 rounded-xl border border-line bg-white p-3 md:grid-cols-[1fr_1fr_auto]">
+                    <Field label={T(`Họ tên (QTV ${i + 2})`, `Full name (admin ${i + 2})`)} htmlFor={`ea-name-${i}`}>
+                      <input id={`ea-name-${i}`} className={input} value={a.name} onChange={(e) => upd("name", e.target.value)} />
+                    </Field>
+                    <Field label="Email" htmlFor={`ea-email-${i}`}>
+                      <input id={`ea-email-${i}`} type="email" className={input} placeholder="ten@congty.vn" value={a.email} onChange={(e) => upd("email", e.target.value)} />
+                    </Field>
+                    <button type="button" className={btn.ghost + " text-red-600"} aria-label={T("Xoá", "Remove")} onClick={() => set({ extraAdmins: f.extraAdmins.filter((_, j) => j !== i) })}>
+                      <Trash2 size={16} aria-hidden />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="grid gap-5 border-t border-line pt-5 md:grid-cols-2">
+              <Section title={T("Truy cập & uỷ quyền", "Access & delegation")} />
+              <Sel
+                id="sendInvitation"
+                label={T("Gửi lời mời", "Send invitation")}
+                value={f.sendInvitation ? "true" : "false"}
+                options={[["true", T("Có", "Yes")], ["false", T("Không", "No")]]}
+                onChange={(v) => set({ sendInvitation: v === "true" })}
+                hint={T("Email mời thật sẽ bật khi tích hợp dịch vụ email (Phase 2).", "Real invitation emails ship with the email integration (Phase 2).")}
+              />
+              {f.administrationMode === "URBOX_MANAGED" ? (
+                <>
+                  <Sel
+                    id="delegateOperatorId"
+                    label={T("Operator LoyalCore được uỷ quyền", "Delegated LoyalCore operator")}
+                    required
+                    err={shown("delegateOperatorId")}
+                    value={f.delegateOperatorId}
+                    options={[["", T("Chọn", "Select")], ...operators.map((o): [string, string] => [o.id, `${o.name} · ${o.email}`])]}
+                    onChange={(v) => set({ delegateOperatorId: v })}
+                  />
+                  <Sel id="delegateScope" label={T("Phạm vi uỷ quyền", "Delegation scope")} value={f.delegateScope} options={opts(DELEGATION_SCOPES)} onChange={(v) => set({ delegateScope: v as Form["delegateScope"] })} />
+                  <Field label={T("Số ngày", "Days")} htmlFor="delegateDays" hint={T("Uỷ quyền tự hết hạn sau số ngày này", "Delegation expires after this many days")}>
+                    <input id="delegateDays" type="number" min={1} max={365} className={input} value={f.delegateDays} onChange={(e) => set({ delegateDays: Number(e.target.value) })} />
+                  </Field>
+                </>
+              ) : (
+                <p className="self-end pb-2 text-[13px] text-muted">
+                  {T("Partner-managed: tenant tự quản trị, không cần uỷ quyền cho LoyalCore.", "Partner-managed: the tenant administers itself; no LoyalCore delegation needed.")}
+                </p>
+              )}
+            </div>
           </div>
         )}
 
@@ -333,7 +582,19 @@ export function CreateTenantWizard({ lang }: { lang: Lang }) {
                 [T("Ghế", "Seats"), String(f.seats)],
                 [T("Quyền", "Entitlements"), `${enabledCount} ${T("đang bật", "enabled")}`],
                 [T("Quản trị viên", "Admin"), `${f.adminName} · ${f.adminEmail}`],
+                [T("Quản trị viên bổ sung", "Additional admins"), f.extraAdmins.length ? f.extraAdmins.map((a) => a.email).join(", ") : "—"],
                 [T("Xác thực", "Authentication"), f.mfaRequired ? T("Bắt buộc MFA", "MFA required") : T("Mật khẩu", "Password")],
+                [T("Tổ chức sở hữu", "Owner organization"), `${f.ownerOrganization || "—"} · ${ORG_TYPE_LABEL[f.organizationType][lang]}`],
+                [T("Vùng dữ liệu", "Data region"), DATA_REGION_LABEL[f.dataRegion][lang]],
+                [T("Múi giờ · Ngôn ngữ", "Timezone · Language"), `${TIMEZONES.find((z) => z[0] === f.timezone)?.[1] ?? f.timezone} · ${f.defaultLocale}`],
+                [T("Liên hệ doanh nghiệp", "Business contact"), f.contactEmail + (f.contactPhone ? " · " + f.contactPhone : "")],
+                [T("Cấu trúc · Quản trị", "Structure · Administration"), `${enumLabel(f.structureMode, lang)} · ${enumLabel(f.administrationMode, lang)}`],
+                [T("Tổ chức mặc định", "Default client"), showDefaultClient ? (f.defaultClientName || f.ownerOrganization || "—") : "—"],
+                [T("Đăng ký", "Subscription"), `${enumLabel(f.subscriptionType, lang)} · ${f.effectiveAt} → ${f.expiresAt || T("không thời hạn", "open")} · ${enumLabel(f.renewalPolicy, lang)}${f.subscriptionType === "PAID" ? " · " + enumLabel(f.billingCycle, lang) : ""}`],
+                [T("Mã tham chiếu", "Reference"), f.subscriptionReference || "—", !!f.subscriptionReference],
+                ...(f.administrationMode === "URBOX_MANAGED"
+                  ? [[T("Uỷ quyền", "Delegation"), `${op ? op.name : "—"} · ${enumLabel(f.delegateScope, lang)} · ${f.delegateDays} ${T("ngày", "days")}`] as [string, string]]
+                  : []),
               ].map(([k, v, mono]) => (
                 <div key={k as string}>
                   <dt className="text-[12px] text-muted">{k}</dt>
@@ -342,7 +603,10 @@ export function CreateTenantWizard({ lang }: { lang: Lang }) {
               ))}
             </dl>
             <p className="text-[12.5px] text-muted">
-              {T("Vòng đời: Tạo → Đăng ký gói → Cấp quyền → Cấu hình → Kích hoạt (bắt đầu ở trạng thái Dùng thử).", "Lifecycle: Create → Subscribe → Entitle → Configure → Activate (starts as Trial).")}
+              {T(
+                `Vòng đời: Tạo → Đăng ký gói → Cấp quyền → Cấu hình → Kích hoạt. Trạng thái sau kích hoạt: ${isTrial ? "Dùng thử" : "Hoạt động"}.`,
+                `Lifecycle: Create → Subscribe → Entitle → Configure → Activate. Status after activation: ${isTrial ? "Trial" : "Active"}.`,
+              )}
             </p>
           </div>
         )}

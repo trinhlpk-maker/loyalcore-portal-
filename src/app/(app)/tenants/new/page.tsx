@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { ChevronRight } from "lucide-react";
 import { getLang, makeT } from "@/lib/i18n";
 import { requirePlatformAdmin } from "@/lib/session";
+import { db } from "@/lib/db";
 import { CreateTenantWizard } from "./wizard";
 
 export const metadata: Metadata = { title: "New tenant" };
@@ -11,6 +12,12 @@ export default async function NewTenantPage() {
   await requirePlatformAdmin();
   const lang = await getLang();
   const T = makeT(lang);
+  // Operator LoyalCore có thể nhận uỷ quyền (mô hình LoyalCore-managed)
+  const operators = await db.user.findMany({
+    where: { role: "PLATFORM_ADMIN", status: "ACTIVE" },
+    select: { id: true, name: true, email: true },
+    orderBy: { name: "asc" },
+  });
   return (
     <>
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] text-muted">
@@ -27,7 +34,7 @@ export default async function NewTenantPage() {
           )}
         </p>
       </div>
-      <CreateTenantWizard lang={lang} />
+      <CreateTenantWizard lang={lang} operators={operators} />
     </>
   );
 }

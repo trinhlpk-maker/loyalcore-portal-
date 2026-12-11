@@ -5,7 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { db } from "@/lib/db";
 import { getLang, makeT } from "@/lib/i18n";
 import { requirePlatformAdmin } from "@/lib/session";
-import { FEATURES, MODULE_LABELS } from "@/lib/catalog";
+import { DATA_REGION_LABEL, FEATURES, MODULE_LABELS, ORG_TYPE_LABEL, TIMEZONES, enumLabel } from "@/lib/catalog";
 import { cn, fmtDate, fmtDateTime, fmtNum, fmtUsd, initials } from "@/lib/format";
 import { SUB_STATUS, TENANT_STATUS } from "@/lib/status";
 import { toggleEntitlement } from "@/app/actions/tenants";
@@ -36,6 +36,7 @@ export default async function TenantDetailPage({
     where: { code: decodeURIComponent(code) },
     include: {
       plan: true,
+      delegateOperator: { select: { name: true, email: true } },
       entitlements: true,
       users: { orderBy: { createdAt: "asc" } },
       auditLogs: { orderBy: { createdAt: "desc" }, take: 50 },
@@ -63,7 +64,7 @@ export default async function TenantDetailPage({
 
       <section className="glass flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-card)] p-6">
         <div className="flex items-center gap-4">
-          <span className="grid h-14 w-14 place-items-center rounded-2xl text-[18px] font-semibold text-white" style={{ background: t.accent || "#7c3aed" }} aria-hidden>
+          <span className="grid h-14 w-14 place-items-center rounded-2xl text-[18px] font-semibold text-white" style={{ background: t.accent || "#842eda" }} aria-hidden>
             {initials(t.name)}
           </span>
           <div>
@@ -113,23 +114,57 @@ export default async function TenantDetailPage({
               </div>
             </Card>
           ))}
-          <Card title={T("Hồ sơ", "Profile")} className="lg:col-span-3">
-            <dl className="grid gap-x-8 gap-y-4 text-[13.5px] md:grid-cols-3">
-              {[
+          {(
+            [
+              [T("Định danh", "Identity"), [
+                [T("Mã tenant (không đổi sau khi cấp)", "Tenant code (immutable after provisioning)"), t.code, true],
+                [T("Tổ chức sở hữu", "Owner organization"), t.ownerOrganization || "—"],
+                [T("Loại tổ chức", "Organization type"), ORG_TYPE_LABEL[t.organizationType][lang]],
+                [T("Vùng dữ liệu", "Data region"), DATA_REGION_LABEL[t.dataRegion][lang]],
                 [T("Khu vực", "Region"), t.region],
-                [T("Tiền tệ", "Currency"), t.currency],
+                [T("Múi giờ mặc định", "Default timezone"), TIMEZONES.find((z) => z[0] === t.timezone)?.[1] ?? t.timezone],
+                [T("Ngôn ngữ mặc định", "Default language"), t.defaultLocale],
+                [T("Tiền tệ mặc định", "Default currency"), t.currency],
+                [T("Liên hệ kinh doanh", "Business contact"), [t.contactEmail, t.contactPhone].filter(Boolean).join(" · ") || "—"],
+                [T("Tên hiển thị workspace", "Workspace display name"), t.workspaceDisplayName || "—"],
                 [T("Thương hiệu", "Brand"), t.brand || "—"],
-                ["MRR", t.mrrUsd ? fmtUsd(t.mrrUsd) : "—"],
-                [T("Thời hạn", "Term"), t.termStart && t.termEnd ? `${fmtDate(t.termStart, lang)} – ${fmtDate(t.termEnd, lang)}` : "—"],
-                [T("Hết dùng thử", "Trial ends"), fmtDate(t.trialEndsAt, lang)],
+              ]],
+              [T("Mô hình vận hành & vòng đời", "Operating model & lifecycle"), [
+                [T("Cấu trúc tenant", "Tenant structure"), enumLabel(t.structureMode, lang)],
+                [T("Mô hình quản trị", "Administration model"), enumLabel(t.administrationMode, lang)],
+                [T("Cấp tổ chức", "Client provisioning"), enumLabel(t.defaultClientPolicy, lang)],
+                [T("Tổ chức mặc định", "Default client"), t.defaultClientName ? `${t.defaultClientName} · ${T("chờ onboard", "pending onboarding")}` : "—"],
+                [T("Vòng đời", "Lifecycle"), TENANT_STATUS[t.status][lang]],
+                [T("Uỷ quyền LoyalCore", "LoyalCore delegation"), t.delegateOperator ? `${t.delegateOperator.name} · ${enumLabel(t.delegateScope, lang)} · ${T("đến", "until")} ${fmtDate(t.delegateUntil, lang)}` : "—"],
                 [T("Xác thực", "Authentication"), t.mfaRequired ? T("Bắt buộc MFA", "MFA required") : T("Mật khẩu", "Password")],
                 [T("Kích hoạt", "Activated"), fmtDate(t.activatedAt, lang)],
                 [T("Ngày tạo", "Created"), fmtDate(t.createdAt, lang)],
-              ].map(([k, v]) => (
-                <div key={k}><dt className="text-muted">{k}</dt><dd className="font-medium">{v}</dd></div>
-              ))}
-            </dl>
-          </Card>
+              ]],
+              [T("Đăng ký gói", "Subscription"), [
+                [T("Gói", "Plan"), t.plan.name],
+                [T("Loại đăng ký", "Subscription type"), enumLabel(t.subscriptionType, lang)],
+                [T("Trạng thái đăng ký", "Subscription status"), t.subscriptionStatus],
+                [T("Hiệu lực từ", "Effective"), fmtDate(t.termStart ?? t.activatedAt, lang)],
+                [T("Kết thúc / gia hạn", "Ends / renews"), t.subscriptionType === "TRIAL" ? fmtDate(t.trialEndsAt, lang) : t.termEnd ? fmtDate(t.termEnd, lang) : T("Không thời hạn", "Open-ended")],
+                [T("Chính sách gia hạn", "Renewal policy"), enumLabel(t.renewalPolicy, lang)],
+                [T("Chu kỳ thanh toán", "Billing cycle"), enumLabel(t.billingCycle, lang)],
+                ["MRR", t.mrrUsd ? fmtUsd(t.mrrUsd) : "—"],
+                [T("Mã tham chiếu", "Reference"), t.subscriptionReference || "—", !!t.subscriptionReference],
+                [T("Ghi chú thương mại", "Commercial notes"), t.commercialNotes || "—"],
+              ]],
+            ] as [string, [string, string, boolean?][]][]
+          ).map(([title, rows]) => (
+            <Card key={title} title={title} className="lg:col-span-3">
+              <dl className="grid gap-x-8 gap-y-4 text-[13.5px] md:grid-cols-3">
+                {rows.map(([k, v, mono]) => (
+                  <div key={k}>
+                    <dt className="text-muted">{k}</dt>
+                    <dd className={cn("font-medium break-words", mono && "font-mono text-[12.5px]")}>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          ))}
         </div>
       )}
 

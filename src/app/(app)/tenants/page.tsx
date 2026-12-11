@@ -29,6 +29,7 @@ export default async function TenantsPage({
     where.OR = [
       { name: { contains: q.trim(), mode: "insensitive" } },
       { code: { contains: q.trim(), mode: "insensitive" } },
+      { ownerOrganization: { contains: q.trim(), mode: "insensitive" } },
       { users: { some: { role: "TENANT_ADMIN", email: { contains: q.trim(), mode: "insensitive" } } } },
     ];
   }
@@ -65,7 +66,7 @@ export default async function TenantsPage({
             <input
               name="q"
               defaultValue={q}
-              placeholder={T("Tìm tenant, mã, email quản trị", "Search tenant, code, admin email")}
+              placeholder={T("Tìm tenant, mã, tổ chức sở hữu, email quản trị", "Search tenant, code, owner, admin email")}
               aria-label={T("Tìm tenant", "Search tenants")}
               className={input + " rounded-full pl-10"}
             />
@@ -80,11 +81,11 @@ export default async function TenantsPage({
         </form>
 
         <div className="overflow-x-auto rounded-2xl border border-line bg-white/70">
-          <table className="w-full min-w-[1280px] text-left text-[13.5px]">
+          <table className="w-full min-w-[1400px] text-left text-[13.5px]">
             <thead className="text-[12.5px] text-muted">
               <tr className="border-b border-line">
                 {[
-                  T("Tenant", "Tenant"), T("Gói", "Plan"), T("Client", "Clients"), T("Trạng thái", "Status"),
+                  T("Tenant", "Tenant"), T("Tổ chức sở hữu", "Owner organization"), T("Gói", "Plan"), T("Client", "Clients"), T("Trạng thái", "Status"),
                   T("Thuê bao", "Subscription"), T("Ghế", "Seats"), T("Khu vực", "Region"), T("Thời hạn", "Term"),
                   T("Quản trị tenant", "Tenant admin"), T("Ngày tạo", "Created"), "MRR", "",
                 ].map((h, i) => (
@@ -95,7 +96,7 @@ export default async function TenantsPage({
             <tbody>
               {tenants.length === 0 && (
                 <tr>
-                  <td colSpan={12} className="px-4 py-12 text-center text-muted">
+                  <td colSpan={13} className="px-4 py-12 text-center text-muted">
                     {T("Không có tenant khớp bộ lọc.", "No tenants match the filters.")}
                   </td>
                 </tr>
@@ -116,7 +117,7 @@ export default async function TenantsPage({
                       <Link href={`/tenants/${t.code}`} className="flex items-center gap-3">
                         <span
                           className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[12px] font-semibold text-white"
-                          style={{ background: t.accent || "#7c3aed" }}
+                          style={{ background: t.accent || "#842eda" }}
                           aria-hidden
                         >
                           {initials(t.name)}
@@ -127,6 +128,7 @@ export default async function TenantsPage({
                         </span>
                       </Link>
                     </td>
+                    <td className="px-4 py-3">{t.ownerOrganization || "—"}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{t.plan.name}</td>
                     <td className="px-4 py-3 tabular-nums whitespace-nowrap">{t.clientsUsed} / {t.clientsCap}</td>
                     <td className="px-4 py-3"><Badge tone={st.tone}>{st[lang]}</Badge></td>

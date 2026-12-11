@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { signOut } from "@/auth";
 import { setLang } from "@/app/actions/prefs";
@@ -24,12 +25,10 @@ export function Topbar({
 
   return (
     <header className="flex items-center justify-between gap-4">
-      <div className="glass flex h-14 items-center gap-2 rounded-full px-6">
-        <span className="h-6 w-6 rounded-lg bg-gradient-to-br from-primary to-accent" aria-hidden />
-        <span className="text-[17px] font-bold tracking-tight">
-          Loyal<span className="text-primary">Core</span>
-        </span>
-      </div>
+      <Link href="/control-tower" className="glass flex h-14 items-center rounded-full px-6" aria-label="LoyalCore">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/loyalcore.svg" alt="LoyalCore" width={112} height={34} className="h-[30px] w-auto" />
+      </Link>
 
       <div className="flex items-center gap-3">
         <form action={setLang} className="glass flex h-12 items-center gap-1 rounded-full px-1.5">

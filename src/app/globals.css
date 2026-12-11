@@ -4,12 +4,19 @@
 @theme {
   --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
 
-  --color-primary: #7c3aed;
-  --color-primary-600: #6d28d9;
-  --color-primary-50: #f5f0fe;
-  --color-primary-100: #efe8fa;
-  --color-primary-200: #e4d8f7;
-  --color-accent: #b23fdc;
+  /* UrBox brand primary #842EDA + dải tím quanh hue ≈303 (nguồn: tao-tenant-v3 standalone) */
+  --color-primary: #842eda;
+  --color-primary-600: oklch(0.45 0.2 302);
+  --color-primary-50: oklch(0.977 0.014 308);
+  --color-primary-100: oklch(0.946 0.033 307);
+  --color-primary-200: oklch(0.902 0.063 306);
+  --color-primary-400: oklch(0.714 0.203 305);
+  --color-accent: oklch(0.627 0.245 304);
+
+  /* Màu phụ từ logo UrBox */
+  --color-brand-yellow: #ffcc4d;
+  --color-brand-green: #78c159;
+  --color-brand-pink: #ef65c5;
 
   --color-ink: #1c1726;
   --color-muted: #6b6478;
@@ -26,7 +33,7 @@
 
 html,
 body {
-  height: 100%;
+  min-height: 100%;
 }
 
 body {
@@ -35,6 +42,7 @@ body {
     radial-gradient(1200px 600px at 0% 0%, #ede4fb 0%, transparent 60%),
     radial-gradient(900px 500px at 100% 0%, #f3e8fd 0%, transparent 55%),
     var(--color-canvas);
+  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -43,13 +51,13 @@ body {
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 1px 2px rgba(28, 23, 38, 0.04), 0 8px 24px rgba(124, 58, 237, 0.06);
+  box-shadow: 0 1px 2px rgba(28, 23, 38, 0.04), 0 8px 24px rgba(132, 46, 218, 0.06);
 }
 
 .hero {
   background:
-    radial-gradient(600px 200px at 80% 20%, rgba(178, 63, 220, 0.45), transparent 70%),
-    linear-gradient(120deg, #2a1650 0%, #4c1d95 55%, #6d28d9 100%);
+    radial-gradient(600px 200px at 80% 20%, rgba(239, 101, 197, 0.28), transparent 70%),
+    linear-gradient(120deg, #24103f 0%, #4a1a86 55%, #842eda 100%);
 }
 
 :focus-visible {

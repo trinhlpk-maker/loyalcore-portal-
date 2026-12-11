@@ -95,3 +95,76 @@ export function codeFromName(name: string): string {
       .replace(/^_|_$/g, "")
   );
 }
+
+// ── Danh tính, mô hình vận hành, đăng ký gói (theo luồng tạo tenant v3) ─────────
+
+export const ORG_TYPES = ["SME", "ENTERPRISE", "FINANCIAL_INSTITUTION", "AGGREGATOR", "OTHER"] as const;
+export const ORG_TYPE_LABEL: Record<(typeof ORG_TYPES)[number], { vi: string; en: string }> = {
+  SME: { vi: "SME", en: "SME" },
+  ENTERPRISE: { vi: "Doanh nghiệp lớn", en: "Enterprise" },
+  FINANCIAL_INSTITUTION: { vi: "Tổ chức tài chính", en: "Financial institution" },
+  AGGREGATOR: { vi: "Aggregator", en: "Aggregator" },
+  OTHER: { vi: "Khác", en: "Other" },
+};
+
+export const DATA_REGIONS = ["VN_HCM", "AP_SOUTHEAST_1"] as const;
+export const DATA_REGION_LABEL: Record<(typeof DATA_REGIONS)[number], { vi: string; en: string }> = {
+  VN_HCM: { vi: "VN-HCM (lưu trữ trong nước)", en: "VN-HCM (in-country)" },
+  AP_SOUTHEAST_1: { vi: "AP-SOUTHEAST-1 (Singapore)", en: "AP-SOUTHEAST-1 (Singapore)" },
+};
+
+export const TIMEZONES: [string, string][] = [
+  ["Asia/Ho_Chi_Minh", "Hanoi / GMT+7"],
+  ["Asia/Bangkok", "Bangkok / GMT+7"],
+  ["Asia/Jakarta", "Jakarta / GMT+7"],
+  ["Asia/Singapore", "Singapore / GMT+8"],
+  ["Asia/Kuala_Lumpur", "Kuala Lumpur / GMT+8"],
+  ["Asia/Manila", "Manila / GMT+8"],
+  ["Asia/Hong_Kong", "Hong Kong / GMT+8"],
+  ["Asia/Tokyo", "Tokyo / GMT+9"],
+  ["Asia/Seoul", "Seoul / GMT+9"],
+];
+
+export const LOCALES: [string, string][] = [
+  ["vi-VN", "vi-VN · Tiếng Việt"],
+  ["en-US", "en-US · English (US)"],
+  ["en-GB", "en-GB · English (UK)"],
+  ["th-TH", "th-TH · ไทย"],
+  ["id-ID", "id-ID · Bahasa Indonesia"],
+  ["ms-MY", "ms-MY · Bahasa Melayu"],
+];
+
+export const STRUCTURE_MODES = ["SINGLE_CLIENT", "MULTI_CLIENT"] as const;
+export const ADMIN_MODES = ["PARTNER_MANAGED", "URBOX_MANAGED"] as const;
+export const CLIENT_POLICIES = ["AUTO_CREATE_DEFAULT_CLIENT", "MANUAL_CLIENT_CREATION"] as const;
+export const SUBSCRIPTION_TYPES = ["PAID", "TRIAL", "INTERNAL"] as const;
+export const RENEWAL_POLICIES = ["AUTO_RENEW", "MANUAL_RENEW", "CONVERT_OR_EXPIRE"] as const;
+export const BILLING_CYCLES = ["MONTHLY", "QUARTERLY", "ANNUAL"] as const;
+export const DELEGATION_SCOPES = ["ADMINISTER", "READ_ONLY"] as const;
+
+export const ENUM_LABEL: Record<string, { vi: string; en: string }> = {
+  SINGLE_CLIENT: { vi: "Một tổ chức", en: "Single client" },
+  MULTI_CLIENT: { vi: "Nhiều tổ chức", en: "Multiple clients" },
+  PARTNER_MANAGED: { vi: "Partner-managed", en: "Partner-managed" },
+  URBOX_MANAGED: { vi: "LoyalCore-managed", en: "LoyalCore-managed" },
+  AUTO_CREATE_DEFAULT_CLIENT: { vi: "Tự tạo tổ chức mặc định", en: "Auto-create client" },
+  MANUAL_CLIENT_CREATION: { vi: "Tạo tổ chức thủ công", en: "Manual client creation" },
+  PAID: { vi: "Trả phí", en: "Paid" },
+  TRIAL: { vi: "Dùng thử", en: "Trial" },
+  INTERNAL: { vi: "Nội bộ", en: "Internal" },
+  AUTO_RENEW: { vi: "Tự gia hạn", en: "Auto-renew" },
+  MANUAL_RENEW: { vi: "Gia hạn thủ công", en: "Manual renew" },
+  CONVERT_OR_EXPIRE: { vi: "Chuyển đổi hoặc hết hạn", en: "Convert or expire" },
+  MONTHLY: { vi: "Hằng tháng", en: "Monthly" },
+  QUARTERLY: { vi: "Hằng quý", en: "Quarterly" },
+  ANNUAL: { vi: "Hằng năm", en: "Annual" },
+  ADMINISTER: { vi: "Quản trị", en: "Administer" },
+  READ_ONLY: { vi: "Chỉ xem", en: "Read only" },
+};
+
+export function enumLabel(v: string | null | undefined, lang: "vi" | "en") {
+  if (!v) return "—";
+  return ENUM_LABEL[v]?.[lang] ?? v;
+}
+
+export const DELEGATE_DAYS_DEFAULT = 90;

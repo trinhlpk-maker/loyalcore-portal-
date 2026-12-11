@@ -10,11 +10,9 @@ export default async function LoginPage() {
   return (
     <main className="grid min-h-screen place-items-center p-6">
       <div className="w-full max-w-[420px]">
-        <div className="mb-6 flex items-center justify-center gap-2">
-          <span className="h-8 w-8 rounded-xl bg-gradient-to-br from-primary to-accent" aria-hidden />
-          <span className="text-[22px] font-bold tracking-tight">
-            Loyal<span className="text-primary">Core</span>
-          </span>
+        <div className="mb-6 flex justify-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/loyalcore.svg" alt="LoyalCore" width={180} height={54} className="h-11 w-auto" />
         </div>
         <div className="glass rounded-[var(--radius-card)] p-8">
           <h1 className="text-[22px] font-semibold">{T("Đăng nhập", "Sign in")}</h1>

@@ -9,11 +9,15 @@ Portal quản trị **SaaS Control Plane** của nền tảng UrBox LoyalCore, x
 | Đăng nhập (email + mật khẩu, phiên 8 giờ), phân quyền `PLATFORM_ADMIN` / `TENANT_ADMIN` | ✅ |
 | **Tenant**: danh sách, tìm kiếm, lọc theo trạng thái | ✅ |
 | **Tạo tenant**: 6 bước (Tenant → Gói → Quyền → Hạn mức → Quản trị → Kích hoạt), kiểm trùng mã trên server | ✅ |
-| **Chi tiết tenant**: tổng quan, quyền & hạn mức (bật/tắt), người dùng, nhật ký kiểm toán | ✅ |
+| ↳ Danh tính tenant: tổ chức sở hữu, loại tổ chức, vùng dữ liệu (VN-HCM / Singapore, có cảnh báo Nghị định 13), múi giờ, ngôn ngữ, liên hệ | ✅ |
+| ↳ Mô hình vận hành: cấu trúc một/nhiều tổ chức, Partner- / LoyalCore-managed, cấp phát Default Client | ✅ |
+| ↳ Đăng ký gói: loại (Trả phí / Dùng thử / Nội bộ), hiệu lực, kết thúc, gia hạn, chu kỳ thanh toán, mã tham chiếu | ✅ |
+| ↳ Quản trị viên bổ sung, gửi lời mời, uỷ quyền operator LoyalCore (phạm vi + số ngày) | ✅ |
+| **Chi tiết tenant**: Định danh, Mô hình vận hành & vòng đời, Đăng ký gói, quyền & hạn mức (bật/tắt), người dùng, nhật ký kiểm toán | ✅ |
 | Tạm ngưng (bắt buộc lý do) / kích hoạt lại tenant | ✅ |
 | **Control Tower**: KPI, danh sách cần xử lý, hoạt động gần đây | ✅ |
 | **Gói & Danh mục**: giá gói, ma trận năng lực mặc định | ✅ |
-| Song ngữ VI / EN, font Be Vietnam Pro, theme glass tím của LoyalCore | ✅ |
+| Song ngữ VI / EN, font Be Vietnam Pro, logo LoyalCore, màu brand UrBox `#842EDA` | ✅ |
 | Nhật ký kiểm toán cho mọi thao tác ghi | ✅ |
 | Client Management, Billing, Reward Hub, Co-funding, Integration Hub, Analytics… | ⏳ Phase 2: đang hiển thị trang "Sắp có" |
 
@@ -59,6 +63,13 @@ npm run dev                 # http://localhost:3000
 - **Decree 13/2023/ND-CP:** nếu database đặt ngoài Việt Nam và có dữ liệu cá nhân (email, họ tên quản trị viên tenant, sau này là dữ liệu khách hàng cuối) thì phải lập hồ sơ đánh giá tác động chuyển dữ liệu ra nước ngoài. **Legal cần chốt region của DB** trước khi nạp dữ liệu thật của ngân hàng.
 - **Hợp đồng enterprise:** kiểm tra điều khoản data residency với từng tenant (ngân hàng, card scheme).
 - **Trước khi go-live:** security review, bật MFA thật cho Platform Admin (hiện chỉ có cờ `mfaRequired` trên tenant, chưa enforce), rate-limit đăng nhập, quy trình backup/restore, và gửi email mời quản trị viên tenant (đang là TODO).
+
+## Khác biệt có chủ đích so với prototype
+
+- **Font:** prototype dùng Manrope; portal dùng **Be Vietnam Pro** theo quy định thiết kế của UrBox.
+- **Default Client:** mới lưu tên trên tenant (audit `default_client.pending`). Bản ghi Client thật được tạo khi làm module Client Management.
+- **Gửi lời mời:** lựa chọn được lưu (`invitedAt`), email thật chưa gửi.
+- **Luồng duyệt thay đổi tenant** ("Yêu cầu thay đổi đang chờ duyệt", "Lịch sử chỉnh sửa") chưa làm.
 
 ## Việc tiếp theo đề xuất
 

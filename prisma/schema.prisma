@@ -25,6 +25,57 @@ enum SubscriptionStatus {
   CANCELED
 }
 
+enum OrganizationType {
+  SME
+  ENTERPRISE
+  FINANCIAL_INSTITUTION
+  AGGREGATOR
+  OTHER
+}
+
+enum DataRegion {
+  VN_HCM         // VN-HCM (lưu trữ trong nước)
+  AP_SOUTHEAST_1 // AP-SOUTHEAST-1 (Singapore)
+}
+
+enum StructureMode {
+  SINGLE_CLIENT
+  MULTI_CLIENT
+}
+
+enum AdministrationMode {
+  PARTNER_MANAGED
+  URBOX_MANAGED // LoyalCore-managed
+}
+
+enum ClientPolicy {
+  AUTO_CREATE_DEFAULT_CLIENT
+  MANUAL_CLIENT_CREATION
+}
+
+enum SubscriptionType {
+  PAID
+  TRIAL
+  INTERNAL
+}
+
+enum RenewalPolicy {
+  AUTO_RENEW
+  MANUAL_RENEW
+  CONVERT_OR_EXPIRE
+}
+
+enum BillingCycle {
+  MONTHLY
+  QUARTERLY
+  ANNUAL
+}
+
+enum DelegationScope {
+  ADMINISTER
+  READ_ONLY
+}
+
 enum UserRole {
   PLATFORM_ADMIN // LoyalCore Platform Admin (UrBox)
   TENANT_ADMIN   // Quản trị tenant
@@ -67,6 +118,35 @@ model Tenant {
   subscriptionStatus SubscriptionStatus @default(TRIALING)
   region             String
   currency           String             @default("VND")
+
+  // Danh tính tenant
+  ownerOrganization    String           @default("")
+  organizationType     OrganizationType @default(SME)
+  dataRegion           DataRegion       @default(VN_HCM)
+  timezone             String           @default("Asia/Ho_Chi_Minh")
+  defaultLocale        String           @default("vi-VN")
+  contactEmail         String?
+  contactPhone         String?
+  workspaceDisplayName String?
+
+  // Mô hình vận hành
+  structureMode       StructureMode      @default(SINGLE_CLIENT)
+  administrationMode  AdministrationMode @default(PARTNER_MANAGED)
+  defaultClientPolicy ClientPolicy       @default(AUTO_CREATE_DEFAULT_CLIENT)
+  defaultClientName   String?
+
+  // Đăng ký gói (hợp đồng thương mại)
+  subscriptionType      SubscriptionType @default(TRIAL)
+  renewalPolicy         RenewalPolicy    @default(AUTO_RENEW)
+  billingCycle          BillingCycle?
+  subscriptionReference String?
+  commercialNotes       String?
+
+  // Uỷ quyền vận hành cho LoyalCore (khi administrationMode = URBOX_MANAGED)
+  delegateOperatorId String?
+  delegateOperator   User?            @relation("DelegatedTenants", fields: [delegateOperatorId], references: [id], onDelete: SetNull)
+  delegateScope      DelegationScope?
+  delegateUntil      DateTime?
   mfaRequired        Boolean            @default(true)
   seatsCap           Int
   seatsUsed          Int                @default(0)
@@ -111,8 +191,11 @@ model User {
   status       UserStatus @default(INVITED)
   tenantId     String?
   tenant       Tenant?    @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  invitedAt    DateTime?
   lastLoginAt  DateTime?
   createdAt    DateTime   @default(now())
+
+  delegatedTenants Tenant[] @relation("DelegatedTenants")
 
   @@index([tenantId])
 }

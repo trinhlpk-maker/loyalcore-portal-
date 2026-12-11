@@ -45,15 +45,16 @@ type Demo = {
   code: string; name: string; plan: PlanCode; status: TenantStatus; sub: SubscriptionStatus; region: string;
   seats: [number, number]; clients: [number, number]; mrr: number; accent: string;
   term?: [string, string]; trialEnds?: string; reason?: string; createdAt: string; off?: FeatureCode[]; on?: FeatureCode[];
+  orgType: "SME" | "ENTERPRISE" | "FINANCIAL_INSTITUTION" | "AGGREGATOR" | "OTHER"; structure?: "SINGLE_CLIENT" | "MULTI_CLIENT";
 };
 
 // Theo proto-data.js của prototype LoyalCore v3
 const DEMO: Demo[] = [
-  { code: "ABC_BANK", name: "Bank ABC", plan: "ENTERPRISE", status: "ACTIVE", sub: "ACTIVE", region: "Asia / Ho Chi Minh", seats: [41, 50], clients: [2, 20], mrr: 12800, accent: "#c0392b", term: ["2027-01-01", "2027-12-31"], createdAt: "2026-03-12" },
-  { code: "TENANT_TCB", name: "Techcombank", plan: "ENTERPRISE", status: "ACTIVE", sub: "ACTIVE", region: "Asia / Ho Chi Minh", seats: [34, 50], clients: [1, 20], mrr: 12000, accent: "#c0341c", term: ["2027-01-01", "2027-12-31"], createdAt: "2025-01-08" },
-  { code: "TENANT_VISA", name: "Visa Vietnam", plan: "PROFESSIONAL", status: "ACTIVE", sub: "ACTIVE", region: "Asia / Singapore", seats: [22, 25], clients: [1, 3], mrr: 4500, accent: "#1a1f71", term: ["2027-03-15", "2028-03-14"], createdAt: "2025-05-21", on: ["DATA_PLATFORM", "EVENT_STREAM", "DECISION_PLATFORM", "CUSTOMER_VALUE"] },
-  { code: "TENANT_VNA", name: "Vietnam Airlines", plan: "ESSENTIAL", status: "TRIAL", sub: "TRIALING", region: "Asia / Ho Chi Minh", seats: [6, 10], clients: [1, 1], mrr: 0, accent: "#0d6b4f", trialEnds: "2026-12-20", createdAt: "2025-09-03", on: ["DATA_PLATFORM", "CUSTOMER_VALUE"] },
-  { code: "TENANT_MC", name: "Mastercard", plan: "PROFESSIONAL", status: "SUSPENDED", sub: "PAST_DUE", region: "Asia / Singapore", seats: [18, 25], clients: [0, 3], mrr: 4500, accent: "#eb001b", reason: "Quá hạn thanh toán · Payment overdue", createdAt: "2026-02-17", on: ["ANALYTICS_PRO", "DATA_PLATFORM", "EVENT_STREAM", "DECISION_PLATFORM", "CUSTOMER_VALUE"] },
+  { code: "ABC_BANK", name: "Bank ABC", plan: "ENTERPRISE", status: "ACTIVE", sub: "ACTIVE", region: "Asia / Ho Chi Minh", seats: [41, 50], clients: [2, 20], mrr: 12800, accent: "#c0392b", term: ["2027-01-01", "2027-12-31"], createdAt: "2026-03-12", orgType: "FINANCIAL_INSTITUTION", structure: "MULTI_CLIENT" },
+  { code: "TENANT_TCB", name: "Techcombank", plan: "ENTERPRISE", status: "ACTIVE", sub: "ACTIVE", region: "Asia / Ho Chi Minh", seats: [34, 50], clients: [1, 20], mrr: 12000, accent: "#c0341c", term: ["2027-01-01", "2027-12-31"], createdAt: "2025-01-08", orgType: "FINANCIAL_INSTITUTION", structure: "MULTI_CLIENT" },
+  { code: "TENANT_VISA", name: "Visa Vietnam", plan: "PROFESSIONAL", status: "ACTIVE", sub: "ACTIVE", region: "Asia / Singapore", seats: [22, 25], clients: [1, 3], mrr: 4500, accent: "#1a1f71", term: ["2027-03-15", "2028-03-14"], createdAt: "2025-05-21", on: ["DATA_PLATFORM", "EVENT_STREAM", "DECISION_PLATFORM", "CUSTOMER_VALUE"], orgType: "ENTERPRISE" },
+  { code: "TENANT_VNA", name: "Vietnam Airlines", plan: "ESSENTIAL", status: "TRIAL", sub: "TRIALING", region: "Asia / Ho Chi Minh", seats: [6, 10], clients: [1, 1], mrr: 0, accent: "#0d6b4f", trialEnds: "2026-12-20", createdAt: "2025-09-03", on: ["DATA_PLATFORM", "CUSTOMER_VALUE"], orgType: "ENTERPRISE" },
+  { code: "TENANT_MC", name: "Mastercard", plan: "PROFESSIONAL", status: "SUSPENDED", sub: "PAST_DUE", region: "Asia / Singapore", seats: [18, 25], clients: [0, 3], mrr: 4500, accent: "#eb001b", reason: "Quá hạn thanh toán · Payment overdue", createdAt: "2026-02-17", on: ["ANALYTICS_PRO", "DATA_PLATFORM", "EVENT_STREAM", "DECISION_PLATFORM", "CUSTOMER_VALUE"], orgType: "ENTERPRISE" },
 ];
 
 async function seedDemo() {
@@ -69,6 +70,14 @@ async function seedDemo() {
         termStart: d.term ? new Date(d.term[0]) : null, termEnd: d.term ? new Date(d.term[1]) : null,
         trialEndsAt: d.trialEnds ? new Date(d.trialEnds) : null, statusReason: d.reason ?? null,
         createdAt: new Date(d.createdAt), activatedAt: new Date(d.createdAt),
+        ownerOrganization: d.name, organizationType: d.orgType,
+        dataRegion: d.region === "Asia / Singapore" ? "AP_SOUTHEAST_1" : "VN_HCM",
+        timezone: d.region === "Asia / Singapore" ? "Asia/Singapore" : "Asia/Ho_Chi_Minh",
+        contactEmail: `contact@${slug}.example.com`,
+        structureMode: d.structure ?? "SINGLE_CLIENT",
+        defaultClientPolicy: (d.structure ?? "SINGLE_CLIENT") === "SINGLE_CLIENT" ? "AUTO_CREATE_DEFAULT_CLIENT" : "MANUAL_CLIENT_CREATION",
+        subscriptionType: d.status === "TRIAL" ? "TRIAL" : "PAID",
+        billingCycle: d.status === "TRIAL" ? null : "ANNUAL",
         entitlements: {
           create: FEATURES.map((f) => ({
             feature: f.feature,
