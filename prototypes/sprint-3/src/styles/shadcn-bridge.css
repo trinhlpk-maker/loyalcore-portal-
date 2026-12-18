@@ -1,0 +1,6 @@
+/* Where shadcn/ui's Tailwind utilities and the prototype's data-slot CSS (design-system.css) both style
+   the same property in different ways, the data-slot CSS wins so the approved look is kept. */
+
+/* design-system.css moves the switch thumb with `transform`; Tailwind v4's translate-x-* uses `translate`.
+   Without this the thumb would move twice. */
+[data-slot="switch-thumb"] { translate: none; }

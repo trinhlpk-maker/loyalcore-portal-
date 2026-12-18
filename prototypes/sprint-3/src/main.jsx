@@ -2,11 +2,14 @@ import React from 'react';
 import * as ReactDOM from 'react-dom';
 import * as ReactDOMClient from 'react-dom/client';
 import './styles/runtime.css';
+import './styles/tailwind.css';
 import './styles/design-system.css';
+import './styles/shadcn-bridge.css';
+// Registers the shadcn/ui-based design system (also on window for the vendored shell scripts).
+import './components/design-system';
 
-// Vendored browser scripts from the prototype (design-system bundle, app shell, sample data, i18n, UI kits).
+// Vendored browser scripts from the prototype (app shell, sample data, i18n, UI kits).
 // They are plain (non-module) scripts that expect window.React, so they are loaded in order as classic scripts.
-import dsBundle from './vendor/ds-bundle.js?url';
 import descTooltip from './vendor/desc-tooltip.js?url';
 import a11yKit from './vendor/a11y-kit.js?url';
 import tableToolbar from './vendor/table-toolbar.js?url';
@@ -22,7 +25,7 @@ import ubShell from './vendor/ub-shell.js?url';
 import dsThuTaoTenant from './vendor/ds-thu-tao-tenant.js?url';
 import ubV3ShellGlass from './vendor/ub-v3-shell-glass.js?url';
 
-const VENDOR = [dsBundle, descTooltip, a11yKit, tableToolbar, toastKit, drawerSpacing, titleScale, tagScale,
+const VENDOR = [descTooltip, a11yKit, tableToolbar, toastKit, drawerSpacing, titleScale, tagScale,
   merchantCatalog, ubV2Shell, i18nVi, protoData, ubShell, dsThuTaoTenant, ubV3ShellGlass];
 
 window.React = React;
