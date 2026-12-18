@@ -1,0 +1,8 @@
+
+/* Drawer kit (dw-sync.py) — field trong drawer theo Shadcn DS: Input / Select cao 36px, bo tròn 100px theo style chung platform; Textarea bo 16px */
+[data-ub-drawer] input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]):not([type=hidden]):not([style*="opacity:0"]):not([style*="border:none"]):not([style*="border:0"]),
+[data-ub-drawer] select:not([style*="opacity:0"]){height:36px!important;min-height:36px!important;border-radius:100px!important;font-size:14px!important;box-shadow:var(--shadow-xs)}
+[data-ub-drawer] textarea:not([style*="border:none"]){border-radius:16px!important;min-height:64px;font-size:14px!important;box-shadow:var(--shadow-xs)}
+[data-ub-drawer] .pr-in:not(input):not(select){min-height:36px!important;height:auto!important;border-radius:100px!important}
+[data-ub-drawer] [role=combobox]:not(input),[data-ub-drawer] button[aria-haspopup=listbox]{min-height:36px;border-radius:100px!important}
+[data-ub-drawer] [data-ub-dw-foot]{border-top:0!important}

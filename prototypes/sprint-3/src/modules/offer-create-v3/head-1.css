@@ -1,0 +1,1 @@
+body{margin:0;font-family:var(--font-sans,"Manrope"),system-ui,sans-serif} button,input,select,textarea{font-family:inherit} a{color:var(--primary)} input::placeholder,textarea::placeholder{color:var(--muted-foreground);opacity:1} @keyframes ccspin{to{transform:rotate(360deg)}} @media (prefers-reduced-motion: reduce){.cc-spin{animation:none!important}}
