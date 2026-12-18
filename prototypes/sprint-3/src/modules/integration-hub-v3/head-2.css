@@ -1,0 +1,1 @@
+[data-src-art]{--a1:#ffffff;--a2:#ececf0;--a3:#d9d9de;--a4:#c4c4cb;opacity:.5;transition:filter .2s,opacity .2s}[data-src-art] *{transition:fill .2s}[data-src-card]:hover [data-src-art],[data-src-card]:focus-visible [data-src-art],[data-src-card][aria-checked="true"] [data-src-art]{--a1:#fbf7ff;--a2:#efe2fe;--a3:#dcc4fb;--a4:#c6a3f6;opacity:1}

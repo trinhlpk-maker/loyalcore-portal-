@@ -1,0 +1,1 @@
+body{margin:0;font-family:var(--font-sans,"Manrope"),system-ui,sans-serif} button,input,select,textarea{font-family:inherit} a{color:var(--primary)} a:hover{opacity:.85} input::placeholder,textarea::placeholder{color:var(--muted-foreground);opacity:1} button[disabled]{opacity:.5;cursor:not-allowed!important}
