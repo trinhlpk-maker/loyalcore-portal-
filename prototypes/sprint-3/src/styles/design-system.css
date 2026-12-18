@@ -1029,36 +1029,4 @@ a[data-slot="item"]:hover{background:color-mix(in oklab,var(--accent) 50%,transp
 [aria-sort] [data-slot="data-table-sort"] svg{color:var(--foreground)}
 [data-slot="data-table-footer"]{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;font-size:var(--text-sm);color:var(--muted-foreground)}
 
-@import "./tokens/fonts.css";
-@import "./tokens/colors.css";
-@import "./tokens/typography.css";
-@import "./tokens/spacing.css";
-@import "./tokens/radius.css";
-@import "./tokens/shadows.css";
-@import "./tokens/motion.css";
-@import "./tokens/base.css";
-@import "./tokens/portal.css";
-@import "./components/buttons/buttons.css";
-@import "./components/inputs/inputs.css";
-@import "./components/selection/selection.css";
-@import "./components/select/select.css";
-@import "./components/field/field.css";
-@import "./components/card/card.css";
-@import "./components/badge/badge.css";
-@import "./components/feedback/feedback.css";
-@import "./components/dialog/dialog.css";
-@import "./components/sheet/sheet.css";
-@import "./components/popover/popover.css";
-@import "./components/menu/menu.css";
-@import "./components/command/command.css";
-@import "./components/navigation/navigation.css";
-@import "./components/sidebar/sidebar.css";
-@import "./components/disclosure/disclosure.css";
-@import "./components/layout/layout.css";
-@import "./components/data/data.css";
-@import "./components/calendar/calendar.css";
-@import "./components/chart/chart.css";
-@import "./components/carousel/carousel.css";
-@import "./components/chat/chat.css";
-@import "./components/portal/portal.css";
 
